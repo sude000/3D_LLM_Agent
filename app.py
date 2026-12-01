@@ -1,27 +1,32 @@
 import asyncio
 import copy
 import json
-import math
 import os
 import threading
 import websockets
 import gradio as gr
 from google import genai
-from google.genai import types
 
-# STT ve Türkçe Normalizasyon adaptörünü içe aktarıyoruz
+# STT, Türkçe Normalizasyon ve Çıktı Güvenlik (Pydantic + Retry/Fallback) adaptörleri
 from stt_adapter import transcribe_audio, normalize_turkish_text, WHISPER_AVAILABLE
+from output_guard import (
+    generate_validated_response,
+    FALLBACK_MESSAGE,
+    API_ERROR_MESSAGE,
+    MAX_SINGLE_STEP_OFFSET,
+    WORKSPACE_BOUNDS,
+)
 
 # ---------------------------------------------------------
 # KONFİGÜRASYON VE GEMINI CLIENT KURULUMU
 # ---------------------------------------------------------
-GEMINI_API_KEY = "BURAYA_API_KEY_YAZIN"  # Kendi Gemini API Key'inizi yapıştırın
+GEMINI_API_KEY = "BURAYA_GEMINI_API_KEY_YAZIN"  # Kendi Gemini API Key'inizi yapıştırın
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 HOST = "localhost"
 PORT = 8080
-COLLISION_MIN_DISTANCE = 1.0  # Unity standart 1x1x1 nesneler için minimum güvenli merkez mesafesi
+AABB_MIN_SEPARATION = 1.0  # 1x1x1 birimlik nesneler için eksen bazlı minimum güvenli ayrım mesafesi
 
 # Canlı Sahne Belleği, Uzamsal Durum Geçmişi, Diyalog Belleği ve WebSocket Bağlantısı
 CURRENT_SCENE_STATE = {"objects": []}
@@ -54,7 +59,7 @@ def get_status_markdown() -> str:
     )
     return (
         f"# 🤖 3B Sanal Ortam Yapay Zekâ Ajanı\n"
-        f"**Ses Modülü:** {stt_badge}  |  **Simülasyon:** {unity_badge}  |  **Port:** `ws://{HOST}:{PORT}`"
+        f"**Ses Modülü:** {stt_badge}  |  **Simülasyon:** {unity_badge}  |  **Port:** `ws://{HOST}:{PORT}`"
     )
 
 
@@ -106,62 +111,105 @@ def load_mock_scene():
             print("[Mock Engine] mock_scene.json yüklendi.")
 
 
+def _swept_overlap(
+    start_a: list[float],
+    off_a: list[float],
+    start_b: list[float],
+    off_b: list[float],
+) -> float | None:
+    """
+    İki 1x1x1 kutunun [0, 1] hareket aralığında sürekli zamanlı AABB çakışması (Slab metodu)
+    varsa ilk temas anını (t), yoksa None döndürür. Hızlı hareketlerde ara engellerin
+    içinden geçme (tunneling) riskini ortadan kaldırır.
+    """
+    limit = AABB_MIN_SEPARATION - 1e-6
+    t_in, t_out = 0.0, 1.0
+    for i in range(3):
+        d = start_a[i] - start_b[i]
+        v = off_a[i] - off_b[i]
+        if abs(v) < 1e-9:
+            if abs(d) >= limit:
+                return None
+            continue
+        t1, t2 = (-limit - d) / v, (limit - d) / v
+        t_in = max(t_in, min(t1, t2))
+        t_out = min(t_out, max(t1, t2))
+        if t_in >= t_out:
+            return None
+    return t_in
+
+
+def _find_hits(
+    start_positions: dict[str, list[float]],
+    offsets: dict[str, list[float]],
+) -> list[tuple[str, str, list[float]]]:
+    """Hareketli nesnelerin sahnedeki tüm nesnelerle sürekli yörünge çakışmalarını bulur."""
+    hits = []
+    zero_off = [0.0, 0.0, 0.0]
+    for t, off in offsets.items():
+        for other, other_start in start_positions.items():
+            if other == t:
+                continue
+            when = _swept_overlap(
+                start_positions[t],
+                off,
+                other_start,
+                offsets.get(other, zero_off),
+            )
+            if when is not None:
+                hit_pos = [round(s + o * when, 2) for s, o in zip(start_positions[t], off)]
+                hits.append((t, other, hit_pos))
+    return hits
+
+
 def check_action_collisions(actions: list) -> dict:
     """
-    Üretilen hareketlerin sahnedeki diğer nesnelerle çarpışıp çarpışmayacağını deterministik olarak hesaplar.
-    Dönüş:
-      {
-        "has_collision": bool,
-        "collisions": [(hareketli_nesne, carpisilan_nesne, hedef_pos), ...],
-        "safe_actions": [...],
-        "unsafe_actions": [...]
-      }
+    Sürekli Swept AABB ile yol üzeri ve varış noktası çarpışmalarını denetler;
+    iptal edilen nesnelerin yerinde sabit kalacağı varsayımıyla güvenli kümeyi iteratif doğrular.
     """
     scene_objs = CURRENT_SCENE_STATE.get("objects", [])
     obj_info = {
         str(o.get("name", "")).lower(): {
+            "name": str(o.get("name", "")),
             "pos": list(o.get("position", [0.0, 0.0, 0.0])),
             "color": str(o.get("color", "")),
         }
         for o in scene_objs
     }
 
-    # Tüm nesnelerin hareket sonrası nihai konum haritasını çıkar
-    final_positions = {name: list(info["pos"]) for name, info in obj_info.items()}
-    action_targets = {}
+    start_positions = {name: list(info["pos"]) for name, info in obj_info.items()}
+    move_offsets = {}
     for act in actions:
         if act.get("action") == "move":
             t = str(act.get("target", "")).lower()
             p = act.get("pos", [0.0, 0.0, 0.0])
-            if t in final_positions and len(p) == 3:
-                cur = final_positions[t]
-                final_positions[t] = [
-                    round(cur[0] + p[0], 3),
-                    round(cur[1] + p[1], 3),
-                    round(cur[2] + p[2], 3),
-                ]
-                action_targets[t] = act
+            if t in start_positions and len(p) == 3:
+                move_offsets[t] = [float(p[0]), float(p[1]), float(p[2])]
 
-    collisions = []
-    unsafe_targets = set()
+    collisions, seen_pairs, unsafe_targets = [], set(), set()
+    for t, other, pos in _find_hits(start_positions, move_offsets):
+        unsafe_targets.add(t)
+        pair = tuple(sorted((t, other)))
+        if pair not in seen_pairs:
+            seen_pairs.add(pair)
+            collisions.append((t, other, pos))
 
-    for t, act in action_targets.items():
-        t_pos = final_positions[t]
-        for other_name, other_pos in final_positions.items():
-            if other_name == t:
-                continue
-            dist = math.sqrt(
-                (t_pos[0] - other_pos[0]) ** 2
-                + (t_pos[1] - other_pos[1]) ** 2
-                + (t_pos[2] - other_pos[2]) ** 2
-            )
-            if dist < COLLISION_MIN_DISTANCE:
-                collisions.append((t, other_name, t_pos))
-                unsafe_targets.add(t)
+    # İteratif güvenli küme doğrulaması (iptal edilen nesneler sabit kalır)
+    while True:
+        safe_actions = [
+            a for a in actions
+            if str(a.get("target", "")).lower() not in unsafe_targets
+        ]
+        offsets = {
+            str(a.get("target", "")).lower(): move_offsets[str(a.get("target", "")).lower()]
+            for a in safe_actions
+        }
+        newly_unsafe = {hit[0] for hit in _find_hits(start_positions, offsets)}
+        if not newly_unsafe:
+            break
+        unsafe_targets |= newly_unsafe
 
-    safe_actions = [a for a in actions if str(a.get("target", "")).lower() not in unsafe_targets]
     unsafe_actions = [a for a in actions if str(a.get("target", "")).lower() in unsafe_targets]
-
     return {
         "has_collision": len(collisions) > 0,
         "collisions": collisions,
@@ -172,7 +220,7 @@ def check_action_collisions(actions: list) -> dict:
 
 
 def _format_obj_label(name: str, obj_info: dict) -> str:
-    """Nesne adını Türkçe rengiyle birlikte okunaklı yazar (örn. 'kırmızı küp (cube)')."""
+    """Nesne adını Türkçe rengiyle birlikte okunaklı yazar (örn. 'kırmızı küp (`cube`)')."""
     tr_names = {
         "cube": "küp",
         "cube_2": "küp",
@@ -181,8 +229,9 @@ def _format_obj_label(name: str, obj_info: dict) -> str:
     }
     info = obj_info.get(name, {})
     color = info.get("color", "").strip()
-    base = tr_names.get(name, name)
-    return f"{color} {base} (`{name}`)" if color else f"`{name}`"
+    display_name = info.get("name") or name
+    base = tr_names.get(name, display_name)
+    return f"{color} {base} (`{display_name}`)" if color else f"`{display_name}`"
 
 
 def build_system_instruction() -> str:
@@ -197,6 +246,10 @@ Sen 3B bir sanal ortamda nesneleri yöneten akıllı bir yapay zeka ajanısın.
 
 Uzamsal Konum Geçmişi (Bellek):
 {spatial_history}
+
+Çalışma Alanı Güvenlik Sınırları:
+- Tek adımda maksimum hareket miktarı: ±{MAX_SINGLE_STEP_OFFSET} birim.
+- Sahne koordinat sınırları: X {WORKSPACE_BOUNDS['x']}, Y {WORKSPACE_BOUNDS['y']}, Z {WORKSPACE_BOUNDS['z']}.
 
 Kullanıcının Türkçe doğal dil komutlarını analiz et ve SADECE aşağıdaki 3 JSON formatından BİRİNİ üret:
 
@@ -218,55 +271,60 @@ Kullanıcının Türkçe doğal dil komutlarını analiz et ve SADECE aşağıda
   "question": "Kullanıcıya sorulacak netleştirme sorusu (Türkçe)"
 }}
 
-3. EĞER KOMUT UYGULANAMAZ VEYA İMKANSIZSA (Sahnede olmayan nesne, fizik dışı komut vb.):
+3. EĞER KOMUT UYGULANAMAZ VEYA İMKANSIZSA (Sahnede olmayan nesne, sınır aşımı, fizik dışı komut vb.):
 {{
   "type": "reject_command",
   "reason": "Reddetme gerekçesi (Türkçe)"
 }}
 
 KURALLAR:
+- "target" alanına sahnedeki "name" değerini birebir yaz.
+- Her nesne için tek bir eylem üret; aynı nesneye yönelik birden fazla hareket varsa tek ofset vektöründe birleştir.
 - Kullanıcı bir nesneyi rengiyle tanımlarsa ("mavi küp", "kırmızı olan"), sahnedeki "color" alanına bakarak doğru "target" nesnesini eşleştir.
 - Sahnede aynı türden birden fazla nesne varsa ve kullanıcı renk/isim belirtmeden genel konuştuysa ("küpü kaydır"), renklerini belirterek hangi küpü istediğini sor.
 - Eğer kullanıcı komutta hiçbir nesne adı veya rengi belirtmemişse ("5 birim yukarı kaldır", "2 birim sağa kaydır"), önceki tamamlanmış veya iptal edilmiş komutlardaki nesneyi varsayma; mutlaka "ask_user" ile hangi nesneyi hareket ettirmek istediğini sor. (İstisna: "tüm nesneleri başlangıç konumuna döndür" veya "sahneyi sıfırla" gibi tüm sahneyi kapsayan komutlar).
 - BAŞLANGIÇ KONUMUNA DÖNME KURALI: Kullanıcı bir nesneyi veya tüm nesneleri "başlangıç konumuna döndür / ilk yerine getir / sıfırla" derse, yukarıdaki "Başlangıç Konumları" listesindeki hedef koordinat [x0, y0, z0] ile nesnenin GÜNCEL konumu [x, y, z] arasındaki farkı hesapla: pos = [x0 - x, y0 - y, z0 - z]. Eğer nesne zaten başlangıç konumundaysa bunu belirterek "reject_command" döndür.
 - ÖNCEKİ KONUMA DÖNME KURALI: Kullanıcı bir nesneyi "önceki konumuna taşı / geri al / eski yerine koy" derse, "Nesnelerin Bir Önceki Konumları" sözlüğüne bak. İlgili nesnenin kaydı varsa pos = [x_prev - x, y_prev - y, z_prev - z] vektörünü üret. Kaydı yoksa (henüz hareket ettirilmemişse) bunu belirterek "reject_command" döndür.
-- Sahnede olmayan nesneler için ASLA "action" üretme, "reject_command" döndür.
+- Sahnede olmayan nesneler veya çalışma alanı sınırını aşan hareketler için ASLA "action" üretme, "reject_command" döndür.
 - "pos" mutlak koordinat değil, ofset [dx, dy, dz] değeridir ("sağa" +x, "sola" -x, "yukarı/havaya" +y, "aşağı" -y, "ileri" +z, "geri" -z).
 - Miktar belirtilmemişse varsayılan adımı 2 birim al.
 - Yanıtında JSON dışında HİÇBİR açıklama veya markdown yazısı yazma.
 """
 
 
-def ask_gemini(user_prompt: str) -> str:
-    """Kullanıcının normalize edilmiş komutunu, geçmiş konuşmayı ve sahne durumunu Gemini'ye sorar."""
+def ask_gemini(user_prompt: str) -> dict:
+    """Kullanıcının komutunu Pydantic şema doğrulaması ve Retry/Fallback kalkanıyla Gemini'ye sorar."""
     global CHAT_HISTORY
-    try:
-        dynamic_instruction = build_system_instruction()
+    dynamic_instruction = build_system_instruction()
 
-        contents = []
-        for turn in CHAT_HISTORY:
-            contents.append(turn)
-        contents.append(user_prompt)
+    canonical_targets = {}
+    current_positions = {}
+    for obj in CURRENT_SCENE_STATE.get("objects", []):
+        raw_name = str(obj.get("name", "")).strip()
+        if raw_name:
+            key = raw_name.lower()
+            canonical_targets[key] = raw_name
+            current_positions[key] = [float(c) for c in obj.get("position", [0.0, 0.0, 0.0])]
 
-        response = client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=dynamic_instruction,
-                response_mime_type="application/json",
-                temperature=0.0,
-            ),
-        )
+    result = generate_validated_response(
+        client=client,
+        model_name="gemini-3.8-flash",
+        user_prompt=user_prompt,
+        system_instruction=dynamic_instruction,
+        chat_history=CHAT_HISTORY,
+        canonical_targets=canonical_targets,
+        current_positions=current_positions,
+        max_retries=2,
+    )
 
+    # Yalnızca doğrulamadan geçmiş sağlıklı yanıtları diyalog belleğine yaz (Fallback/API hatası belleği kirletmez)
+    if result.get("type") in ("action", "ask_user", "reject_command"):
         CHAT_HISTORY.append(f"Kullanıcı: {user_prompt}")
-        CHAT_HISTORY.append(f"Ajan Yanıtı: {response.text}")
+        CHAT_HISTORY.append(f"Ajan Yanıtı: {result.get('_raw_json', '')}")
         if len(CHAT_HISTORY) > 8:
             CHAT_HISTORY = CHAT_HISTORY[-8:]
 
-        return response.text
-    except Exception as e:
-        print(f"[Gemini Hata] API yanıt vermedi: {e}")
-        return None
+    return result
 
 
 # ---------------------------------------------------------
@@ -345,10 +403,17 @@ def apply_actions_to_mock_scene(actions: list):
 
 
 def dispatch_actions(actions: list, source_label: str, force_mock: bool = False) -> str:
-    """Eylemleri geçmişe kaydeder ve Unity'ye veya onaylı mock sahnesine uygular."""
-    record_positions_before_action(actions)
+    """Konumu hareketten önce kaydeder, eylemleri uygular; gönderim başarısızsa kaydı geri alır."""
+    record_positions_before_action(actions)  # hareketten ÖNCE
     if is_unity_connected() and not force_mock:
-        _, status_text = send_actions_to_unity(actions)
+        ok, status_text = send_actions_to_unity(actions)
+        if not ok:
+            # Gönderilemedi: az önce eklenen kayıtları geri al
+            for act in actions:
+                stack = POSITION_HISTORY.get(str(act.get("target", "")).lower())
+                if stack:
+                    stack.pop()
+            return f"❌ **Eylem Uygulanamadı ({source_label}):** {status_text}"
     else:
         apply_actions_to_mock_scene(actions)
         status_text = "✅ Onay verildi: Komut `mock_scene` simülasyonu üzerinde işlendi."
@@ -365,98 +430,104 @@ def dispatch_actions(actions: list, source_label: str, force_mock: bool = False)
 
 
 # ---------------------------------------------------------
-# ORTAK KOMUT İŞLEME HATTI (ÇARPIŞMA KALKANI + MOCK ONAY)
+# ORTAK KOMUT İŞLEME HATTI (OUTPUT GUARD + SWEPT AABB + MOCK)
 # ---------------------------------------------------------
 def execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tuple[str, bool, str, str]:
     """
     Dönüş: (sohbet_mesaji, onay_bekleniyor_mu, evet_buton_etiketi, hayir_buton_etiketi)
     """
     global PENDING_DECISION
-    raw_response = ask_gemini(normalized_command)
-    if not raw_response:
-        return "❌ Yapay zekâ servisine şu an ulaşılamıyor. Lütfen tekrar deneyin.", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+    parsed = ask_gemini(normalized_command)
+    res_type = parsed.get("type")
 
-    try:
-        parsed = json.loads(raw_response)
-        res_type = parsed.get("type")
+    if res_type == "api_error":
+        msg = parsed.get("message", API_ERROR_MESSAGE)
+        return f"🔌 **Bağlantı / API Hatası:** {msg}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
 
-        if res_type == "action":
-            actions = parsed.get("actions", [])
+    if res_type == "fallback":
+        msg = parsed.get("message", FALLBACK_MESSAGE)
+        return f"🛡️ **Güvenlik Kalkanı (Fallback):** {msg}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
 
-            # 1. ÖNCE ÇARPIŞMA / ÜST ÜSTE BİNME KONTROLÜ YAP
-            col_report = check_action_collisions(actions)
-            if col_report["has_collision"]:
-                obj_info = col_report["obj_info"]
-                safe_actions = col_report["safe_actions"]
+    if res_type == "action":
+        actions = parsed.get("actions", [])
 
-                conflict_lines = [
-                    f"• {_format_obj_label(src, obj_info)} ile {_format_obj_label(dst, obj_info)} `{pos}` noktasında çarpışıyor."
-                    for src, dst, pos in col_report["collisions"]
-                ]
+        # 1. ÖNCE SÜREKLİ ZAMANLI SWEPT AABB ÇARPIŞMA KONTROLÜ YAP
+        col_report = check_action_collisions(actions)
+        if col_report["has_collision"]:
+            obj_info = col_report["obj_info"]
+            safe_actions = col_report["safe_actions"]
 
-                if safe_actions:
-                    safe_labels = ", ".join(
-                        _format_obj_label(str(a.get("target", "")).lower(), obj_info)
-                        for a in safe_actions
-                    )
-                    yes_label = f"✅ Yalnızca güvenli olanı uygula ({', '.join(a.get('target') for a in safe_actions)})"
-                    question_line = f"Yalnızca {safe_labels} nesnesini hareket ettirelim mi, yoksa işlemi iptal mi edelim?"
-                else:
-                    yes_label = "⚠️ Çarpışmaya rağmen yine de uygula"
-                    question_line = "Çarpışma riskine rağmen hareketi yine de uygulayalım mı, yoksa iptal mi edelim?"
-
-                PENDING_DECISION = {
-                    "kind": "collision",
-                    "all_actions": actions,
-                    "safe_actions": safe_actions,
-                    "source_label": raw_source_label,
-                }
-                warn_msg = (
-                    "🚨 **Çarpışma Riski Tespit Edildi!**\n"
-                    + "\n".join(conflict_lines)
-                    + f"\n\n**{question_line}**\n"
-                    "*(Seçim yapılana kadar yeni komut girişi kilitlenmiştir.)*"
-                )
-                return warn_msg, True, yes_label, "❌ İşlemi iptal et"
-
-            # 2. ÇARPIŞMA YOKSA VE UNITY BAĞLIYSA DOĞRUDAN UYGULA
-            if is_unity_connected():
-                reply = dispatch_actions(actions, raw_source_label)
-                return reply, False, "✅ Evet, devam et", "❌ Hayır, iptal et"
-
-            # 3. ÇARPIŞMA YOK AMA UNITY BAĞLI DEĞİLSE MOCK ONAYI İSTE
-            PENDING_DECISION = {
-                "kind": "mock",
-                "all_actions": actions,
-                "safe_actions": actions,
-                "source_label": raw_source_label,
-            }
-            preview_lines = [
-                f"• **{act.get('target')}** → `{act.get('pos')}`"
-                for act in actions
+            conflict_lines = [
+                f"• {_format_obj_label(src, obj_info)} ile {_format_obj_label(dst, obj_info)} `{pos}` noktasında çarpışıyor."
+                for src, dst, pos in col_report["collisions"]
             ]
-            prompt_msg = (
-                "⚠️ **Unity Bağlı Değil!**\n"
-                "Unity editöründe Play modu aktif görünmüyor. Aşağıdaki eylem planı hazırlandı:\n"
-                + "\n".join(preview_lines)
-                + "\n\n**Unity aktif değil, `mock_scene` üzerinden işleme devam edilsin mi?**\n"
-                "*(Devam etmek için aşağıdaki seçeneklerden birini seçin; seçim yapılana kadar yeni komut girişi kilitlenmiştir.)*"
+
+            # Güvenli alternatif yoksa zorla uygulamaya izin verme; işlemi doğrudan engelle
+            if not safe_actions:
+                msg = (
+                    "🚨 **Çarpışma Riski: İşlem Güvenlik Nedeniyle Engellendi!**\n"
+                    + "\n".join(conflict_lines)
+                    + "\n\n*Güvenli bir alternatif hareket bulunamadığı için hiçbir nesne oynatılmadı.*"
+                )
+                return msg, False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+
+            safe_labels = ", ".join(
+                _format_obj_label(str(a.get("target", "")).lower(), obj_info)
+                for a in safe_actions
             )
-            return prompt_msg, True, "✅ Evet, devam et", "❌ Hayır, iptal et"
+            yes_label = f"✅ Yalnızca güvenli olanı uygula ({', '.join(a.get('target') for a in safe_actions)})"
+            question_line = f"Yalnızca {safe_labels} nesnesini hareket ettirelim mi, yoksa işlemi iptal mi edelim?"
 
-        elif res_type == "ask_user":
-            question = parsed.get("question", "Lütfen hangi nesneyi kastettiğinizi netleştirin.")
-            return f"🤔 **Netleştirme Sorusu:** {question}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+            PENDING_DECISION = {
+                "kind": "collision",
+                "all_actions": actions,
+                "safe_actions": safe_actions,
+                "source_label": raw_source_label,
+                "unity_at_plan": is_unity_connected(),
+            }
+            warn_msg = (
+                "🚨 **Çarpışma Riski Tespit Edildi!**\n"
+                + "\n".join(conflict_lines)
+                + f"\n\n**{question_line}**\n"
+                "*(Seçim yapılana kadar yeni komut girişi kilitlenmiştir.)*"
+            )
+            return warn_msg, True, yes_label, "❌ İşlemi iptal et"
 
-        elif res_type == "reject_command":
-            reason = parsed.get("reason", "Bu komut mevcut sahne koşullarında uygulanamaz.")
-            return f"🚫 **Komut Reddedildi:** {reason}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+        # 2. ÇARPIŞMA YOKSA VE UNITY BAĞLIYSA DOĞRUDAN UYGULA
+        if is_unity_connected():
+            reply = dispatch_actions(actions, raw_source_label)
+            return reply, False, "✅ Evet, devam et", "❌ Hayır, iptal et"
 
-        else:
-            return f"⚠️ Beklenmeyen ajan yanıtı: `{raw_response}`", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+        # 3. ÇARPIŞMA YOK AMA UNITY BAĞLI DEĞİLSE MOCK ONAYI İSTE
+        PENDING_DECISION = {
+            "kind": "mock",
+            "all_actions": actions,
+            "safe_actions": actions,
+            "source_label": raw_source_label,
+        }
+        preview_lines = [
+            f"• **{act.get('target')}** → `{act.get('pos')}`"
+            for act in actions
+        ]
+        prompt_msg = (
+            "⚠️ **Unity Bağlı Değil!**\n"
+            "Unity editöründe Play modu aktif görünmüyor. Aşağıdaki eylem planı hazırlandı:\n"
+            + "\n".join(preview_lines)
+            + "\n\n**Unity aktif değil, `mock_scene` üzerinden işleme devam edilsin mi?**\n"
+            "*(Devam etmek için aşağıdaki seçeneklerden birini seçin; seçim yapılana kadar yeni komut girişi kilitlenmiştir.)*"
+        )
+        return prompt_msg, True, "✅ Evet, devam et", "❌ Hayır, iptal et"
 
-    except json.JSONDecodeError:
-        return f"⚠️ Ajan geçersiz JSON üretti: `{raw_response}`", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+    elif res_type == "ask_user":
+        question = parsed.get("question", "Lütfen hangi nesneyi kastettiğinizi netleştirin.")
+        return f"🤔 **Netleştirme Sorusu:** {question}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+
+    elif res_type == "reject_command":
+        reason = parsed.get("reason", "Bu komut mevcut sahne koşullarında uygulanamaz.")
+        return f"🚫 **Komut Reddedildi:** {reason}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+
+    else:
+        return f"🛡️ **Güvenlik Kalkanı (Fallback):** {FALLBACK_MESSAGE}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
 
 
 def _ui_lock_updates(lock: bool, yes_label: str = "✅ Evet, devam et", no_label: str = "❌ Hayır, iptal et"):
@@ -533,10 +604,31 @@ def handle_decision_confirm(history: list):
     source_label = pending["source_label"]
 
     if kind == "collision":
-        # Güvenli eylemler varsa sadece onları uygula; hiç güvenli yoksa kullanıcının zorunlu onayını uygula
-        chosen_actions = pending["safe_actions"] if pending["safe_actions"] else pending["all_actions"]
+        chosen_actions = pending["safe_actions"]
+        if not chosen_actions:
+            history.append({
+                "role": "assistant",
+                "content": "🚨 **İşlem Engellendi:** Uygulanabilecek güvenli bir eylem bulunamadı."
+            })
+            return (history, *_ui_lock_updates(False))
+
+        # Plan hazırlandıktan sonra Unity bağlantısı değiştiyse plan geçersizdir
+        if pending["unity_at_plan"] != is_unity_connected():
+            history.append({
+                "role": "assistant",
+                "content": "⚠️ Unity bağlantı durumu bu arada değişti. Komutu tekrar verin."
+            })
+            return (history, *_ui_lock_updates(False))
+
+        # Onay anında güncel konumlarla tekrar kontrol et
+        if check_action_collisions(chosen_actions)["has_collision"]:
+            history.append({
+                "role": "assistant",
+                "content": "🚨 Sahne değişmiş, plan artık güvenli değil. Komutu tekrar verin."
+            })
+            return (history, *_ui_lock_updates(False))
+
         if not is_unity_connected():
-            # Unity kapalıysa mock onayı adımına geçir
             PENDING_DECISION = {
                 "kind": "mock",
                 "all_actions": chosen_actions,
@@ -560,7 +652,14 @@ def handle_decision_confirm(history: list):
         return (history, *_ui_lock_updates(False))
 
     # kind == "mock"
-    reply = dispatch_actions(pending["all_actions"], f"{source_label} - Mock")
+    if is_unity_connected():
+        history.append({
+            "role": "assistant",
+            "content": "⚠️ Unity bu arada bağlandı. Plan mock sahnesine göre hazırlanmıştı; komutu tekrar verin."
+        })
+        return (history, *_ui_lock_updates(False))
+
+    reply = dispatch_actions(pending["all_actions"], f"{source_label} - Mock", force_mock=True)
     history.append({"role": "assistant", "content": reply})
     return (history, *_ui_lock_updates(False))
 
