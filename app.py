@@ -1,337 +1,156 @@
+"""
+app.py
+======
+3B Sanal Ortam LLM Ajanı: Gradio arayüzü + Unity WebSocket sunucusu + ajan hattı.
+
+Çalıştırma:
+    set GEMINI_API_KEY=...        (Windows)   |   export GEMINI_API_KEY=...   (Linux/Mac)
+    python app.py
+"""
 import asyncio
-import copy
 import json
 import os
 import threading
-import websockets
+
 import gradio as gr
+import websockets
 from google import genai
 
-# STT, Türkçe Normalizasyon ve Çıktı Güvenlik (Pydantic + Retry/Fallback) adaptörleri
-from stt_adapter import transcribe_audio, normalize_turkish_text, WHISPER_AVAILABLE
+try:  # websockets >= 14
+    from websockets.asyncio.server import serve as ws_serve
+except ImportError:  # websockets < 14
+    from websockets import serve as ws_serve
+
 from output_guard import (
-    generate_validated_response,
-    FALLBACK_MESSAGE,
     API_ERROR_MESSAGE,
-    MAX_SINGLE_STEP_OFFSET,
-    WORKSPACE_BOUNDS,
+    FALLBACK_MESSAGE,
+    build_system_instruction,
+    generate_validated_response,
+    history_turns,
 )
+from scene_engine import SpatialMemory, apply_actions_to_scene, check_action_collisions
+from stt_adapter import WHISPER_AVAILABLE, normalize_turkish_text, transcribe_audio
 
 # ---------------------------------------------------------
-# KONFİGÜRASYON VE GEMINI CLIENT KURULUMU
+# KONFİGÜRASYON
 # ---------------------------------------------------------
-GEMINI_API_KEY = "BURAYA_GEMINI_API_KEY_YAZIN"  # Kendi Gemini API Key'inizi yapıştırın
-
-client = genai.Client(api_key=GEMINI_API_KEY)
+# API anahtarını KODA YAZMAYIN (repo herkese açık). Ortam değişkeni kullanın.
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "BURAYA_GEMİNİ_API_KEY_GİRİN").strip()
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
 HOST = "localhost"
 PORT = 8080
-AABB_MIN_SEPARATION = 1.0  # 1x1x1 birimlik nesneler için eksen bazlı minimum güvenli ayrım mesafesi
+UNITY_SYNC_TIMEOUT = 10.0  # Unity hareketi bitirip yeni sahne durumunu gönderene kadar beklenecek azami süre (sn)
+MOCK_SCENE_PATH = "mock_scene.json"
+LIVE_SNAPSHOT_PATH = "live_scene_snapshot.json"
 
-# Canlı Sahne Belleği, Uzamsal Durum Geçmişi, Diyalog Belleği ve WebSocket Bağlantısı
-CURRENT_SCENE_STATE = {"objects": []}
-INITIAL_SCENE_STATE = None
-POSITION_HISTORY = {}
-CHAT_HISTORY = []
+# ---------------------------------------------------------
+# GLOBAL DURUM
+# ---------------------------------------------------------
+CURRENT_SCENE_STATE: dict = {"objects": []}
+MEMORY = SpatialMemory()
+CHAT_HISTORY: list[dict] = []         # [{'role': 'user'|'model', 'text': str}]
 ACTIVE_WEBSOCKET = None
 WS_LOOP = None
+PENDING_DECISION = None               # Bekleyen onay paketi ("mock" veya "collision")
 
-# Bekleyen onay paketleri ("mock" veya "collision")
-PENDING_DECISION = None
+PIPELINE_LOCK = threading.RLock()     # Gradio işleyicileri ayrı thread'lerde çalışabilir
+SCENE_SYNC = threading.Event()        # Unity yeni scene_state gönderdiğinde set edilir
+LAST_UNITY_RESULT: dict | None = None  # Unity'nin son action_result geri bildirimi
 
 
 def is_unity_connected() -> bool:
-    """Unity WebSocket bağlantısının aktif olup olmadığını kontrol eder."""
     return ACTIVE_WEBSOCKET is not None and WS_LOOP is not None
 
 
 def get_status_markdown() -> str:
-    """Üst paneldeki STT ve Unity bağlantı durum metnini dinamik üretir."""
-    stt_badge = (
-        "🟢 **Whisper STT Aktif**"
-        if WHISPER_AVAILABLE
-        else "🟡 **Whisper Devre Dışı (Yalnızca Yazılı)**"
-    )
+    stt_badge = "🟢 **Whisper STT Aktif**" if WHISPER_AVAILABLE else "🟡 **Whisper Devre Dışı (Yalnızca Yazılı)**"
     unity_badge = (
         "🟢 **Unity Bağlı (Canlı Sahne Aktif)**"
         if is_unity_connected()
         else "🔴 **Unity Bağlı Değil (Play Modu Kapalı / Mock Beklemede)**"
     )
+    key_badge = "🟢 **API Anahtarı Tanımlı**" if client else "🔴 **GEMINI_API_KEY Tanımsız**"
     return (
-        f"# 🤖 3B Sanal Ortam Yapay Zekâ Ajanı\n"
-        f"**Ses Modülü:** {stt_badge}  |  **Simülasyon:** {unity_badge}  |  **Port:** `ws://{HOST}:{PORT}`"
-    )
-
-
-def _init_spatial_memory(scene_data: dict, force: bool = False):
-    """Sahne ilk yüklendiğinde başlangıç konumlarını kaydeder."""
-    global INITIAL_SCENE_STATE
-    objects = scene_data.get("objects", [])
-    if not objects:
-        return
-    if INITIAL_SCENE_STATE is None or force:
-        INITIAL_SCENE_STATE = copy.deepcopy(objects)
-        print(f"[Uzamsal Bellek] Başlangıç sahne konumları kaydedildi ({len(objects)} nesne).")
-
-
-def record_positions_before_action(actions: list):
-    """Bir hareket uygulanmadan hemen önce etkilenen nesnelerin mevcut konumunu geçmişe kaydeder."""
-    current_map = {
-        str(obj.get("name", "")).lower(): list(obj.get("position", [0.0, 0.0, 0.0]))
-        for obj in CURRENT_SCENE_STATE.get("objects", [])
-    }
-    for act in actions:
-        if act.get("action") == "move":
-            target = str(act.get("target", "")).lower()
-            if target in current_map:
-                POSITION_HISTORY.setdefault(target, []).append(current_map[target])
-
-
-def build_spatial_history_summary() -> str:
-    """Gemini'nin başlangıç ve önceki konumları doğrudan görebilmesi için bellek özeti üretir."""
-    init_list = INITIAL_SCENE_STATE or []
-    prev_map = {
-        name: stack[-1]
-        for name, stack in POSITION_HISTORY.items()
-        if stack
-    }
-    return (
-        f"Başlangıç Konumları (Initial Positions): {json.dumps(init_list, ensure_ascii=False)}\n"
-        f"Nesnelerin Bir Önceki Konumları (Previous Positions): {json.dumps(prev_map, ensure_ascii=False)}"
+        "# 🤖 3B Sanal Ortam Yapay Zekâ Ajanı (Function Calling & Bounds)\n"
+        f"**Ses:** {stt_badge}  |  **Simülasyon:** {unity_badge}  |  **LLM:** {key_badge} (`{GEMINI_MODEL}`)  |  "
+        f"**Port:** `ws://{HOST}:{PORT}`"
     )
 
 
 def load_mock_scene():
     """Unity henüz bağlı değilse yedek mock_scene.json dosyasını yükler."""
     global CURRENT_SCENE_STATE
-    if os.path.exists("mock_scene.json"):
-        with open("mock_scene.json", "r", encoding="utf-8") as f:
+    if os.path.exists(MOCK_SCENE_PATH):
+        with open(MOCK_SCENE_PATH, "r", encoding="utf-8") as f:
             CURRENT_SCENE_STATE = json.load(f)
-            _init_spatial_memory(CURRENT_SCENE_STATE, force=True)
-            print("[Mock Engine] mock_scene.json yüklendi.")
+        MEMORY.reset(CURRENT_SCENE_STATE.get("objects", []))
+        print(f"[Mock Engine] {MOCK_SCENE_PATH} yüklendi ({len(CURRENT_SCENE_STATE.get('objects', []))} nesne).")
+    else:
+        print(f"[Mock Engine] UYARI: {MOCK_SCENE_PATH} bulunamadı; Unity bağlanana kadar sahne boş.")
 
 
-def _swept_overlap(
-    start_a: list[float],
-    off_a: list[float],
-    start_b: list[float],
-    off_b: list[float],
-) -> float | None:
-    """
-    İki 1x1x1 kutunun [0, 1] hareket aralığında sürekli zamanlı AABB çakışması (Slab metodu)
-    varsa ilk temas anını (t), yoksa None döndürür. Hızlı hareketlerde ara engellerin
-    içinden geçme (tunneling) riskini ortadan kaldırır.
-    """
-    limit = AABB_MIN_SEPARATION - 1e-6
-    t_in, t_out = 0.0, 1.0
-    for i in range(3):
-        d = start_a[i] - start_b[i]
-        v = off_a[i] - off_b[i]
-        if abs(v) < 1e-9:
-            if abs(d) >= limit:
-                return None
-            continue
-        t1, t2 = (-limit - d) / v, (limit - d) / v
-        t_in = max(t_in, min(t1, t2))
-        t_out = min(t_out, max(t1, t2))
-        if t_in >= t_out:
-            return None
-    return t_in
-
-
-def _find_hits(
-    start_positions: dict[str, list[float]],
-    offsets: dict[str, list[float]],
-) -> list[tuple[str, str, list[float]]]:
-    """Hareketli nesnelerin sahnedeki tüm nesnelerle sürekli yörünge çakışmalarını bulur."""
-    hits = []
-    zero_off = [0.0, 0.0, 0.0]
-    for t, off in offsets.items():
-        for other, other_start in start_positions.items():
-            if other == t:
-                continue
-            when = _swept_overlap(
-                start_positions[t],
-                off,
-                other_start,
-                offsets.get(other, zero_off),
-            )
-            if when is not None:
-                hit_pos = [round(s + o * when, 2) for s, o in zip(start_positions[t], off)]
-                hits.append((t, other, hit_pos))
-    return hits
-
-
-def check_action_collisions(actions: list) -> dict:
-    """
-    Sürekli Swept AABB ile yol üzeri ve varış noktası çarpışmalarını denetler;
-    iptal edilen nesnelerin yerinde sabit kalacağı varsayımıyla güvenli kümeyi iteratif doğrular.
-    """
-    scene_objs = CURRENT_SCENE_STATE.get("objects", [])
-    obj_info = {
-        str(o.get("name", "")).lower(): {
-            "name": str(o.get("name", "")),
-            "pos": list(o.get("position", [0.0, 0.0, 0.0])),
-            "color": str(o.get("color", "")),
-        }
-        for o in scene_objs
-    }
-
-    start_positions = {name: list(info["pos"]) for name, info in obj_info.items()}
-    move_offsets = {}
-    for act in actions:
-        if act.get("action") == "move":
-            t = str(act.get("target", "")).lower()
-            p = act.get("pos", [0.0, 0.0, 0.0])
-            if t in start_positions and len(p) == 3:
-                move_offsets[t] = [float(p[0]), float(p[1]), float(p[2])]
-
-    collisions, seen_pairs, unsafe_targets = [], set(), set()
-    for t, other, pos in _find_hits(start_positions, move_offsets):
-        unsafe_targets.add(t)
-        pair = tuple(sorted((t, other)))
-        if pair not in seen_pairs:
-            seen_pairs.add(pair)
-            collisions.append((t, other, pos))
-
-    # İteratif güvenli küme doğrulaması (iptal edilen nesneler sabit kalır)
-    while True:
-        safe_actions = [
-            a for a in actions
-            if str(a.get("target", "")).lower() not in unsafe_targets
-        ]
-        offsets = {
-            str(a.get("target", "")).lower(): move_offsets[str(a.get("target", "")).lower()]
-            for a in safe_actions
-        }
-        newly_unsafe = {hit[0] for hit in _find_hits(start_positions, offsets)}
-        if not newly_unsafe:
-            break
-        unsafe_targets |= newly_unsafe
-
-    unsafe_actions = [a for a in actions if str(a.get("target", "")).lower() in unsafe_targets]
-    return {
-        "has_collision": len(collisions) > 0,
-        "collisions": collisions,
-        "safe_actions": safe_actions,
-        "unsafe_actions": unsafe_actions,
-        "obj_info": obj_info,
-    }
+# ---------------------------------------------------------
+# ETİKETLER
+# ---------------------------------------------------------
+TR_NAMES = {
+    "cube": "küp", "cube_2": "küp", "sphere": "küre", "cylinder": "silindir",
+    "round_table": "yuvarlak masa", "white_table": "beyaz masa",
+    "chair_1": "sandalye", "chair_2": "sandalye",
+    "door_yellow": "sarı kapı", "door_brown": "kahverengi kapı",
+    "electric_truck": "elektrikli kamyonet",
+}
 
 
 def _format_obj_label(name: str, obj_info: dict) -> str:
-    """Nesne adını Türkçe rengiyle birlikte okunaklı yazar (örn. 'kırmızı küp (`cube`)')."""
-    tr_names = {
-        "cube": "küp",
-        "cube_2": "küp",
-        "sphere": "küre",
-        "cylinder": "silindir",
-    }
     info = obj_info.get(name, {})
     color = info.get("color", "").strip()
     display_name = info.get("name") or name
-    base = tr_names.get(name, display_name)
-    return f"{color} {base} (`{display_name}`)" if color else f"`{display_name}`"
+    base = TR_NAMES.get(name, display_name)
+    if color and color not in base:
+        return f"{color} {base} (`{display_name}`)"
+    return f"{base} (`{display_name}`)"
 
 
-def build_system_instruction() -> str:
-    """Sahnedeki canlı nesnelere, başlangıç konumlarına ve geçmiş konumlara göre sistem yönergesi oluşturur."""
-    objects_summary = json.dumps(CURRENT_SCENE_STATE.get("objects", []), ensure_ascii=False)
-    spatial_history = build_spatial_history_summary()
-
-    return f"""
-Sen 3B bir sanal ortamda nesneleri yöneten akıllı bir yapay zeka ajanısın.
-Şu anki sahnede bulunan nesneler, renkleri ve GÜNCEL konumları şunlardır:
-{objects_summary}
-
-Uzamsal Konum Geçmişi (Bellek):
-{spatial_history}
-
-Çalışma Alanı Güvenlik Sınırları:
-- Tek adımda maksimum hareket miktarı: ±{MAX_SINGLE_STEP_OFFSET} birim.
-- Sahne koordinat sınırları: X {WORKSPACE_BOUNDS['x']}, Y {WORKSPACE_BOUNDS['y']}, Z {WORKSPACE_BOUNDS['z']}.
-
-Kullanıcının Türkçe doğal dil komutlarını analiz et ve SADECE aşağıdaki 3 JSON formatından BİRİNİ üret:
-
-1. EĞER KOMUT NET VE UYGULANABİLİMSE:
-{{
-  "type": "action",
-  "actions": [
-    {{
-      "action": "move",
-      "target": "nesne_adi",
-      "pos": [x_offset, y_offset, z_offset]
-    }}
-  ]
-}}
-
-2. EĞER KOMUT EKSİK VEYA BELİRSİZSE (Hangi nesne olduğu net değilse veya hedef belirsizse):
-{{
-  "type": "ask_user",
-  "question": "Kullanıcıya sorulacak netleştirme sorusu (Türkçe)"
-}}
-
-3. EĞER KOMUT UYGULANAMAZ VEYA İMKANSIZSA (Sahnede olmayan nesne, sınır aşımı, fizik dışı komut vb.):
-{{
-  "type": "reject_command",
-  "reason": "Reddetme gerekçesi (Türkçe)"
-}}
-
-KURALLAR:
-- "target" alanına sahnedeki "name" değerini birebir yaz.
-- Her nesne için tek bir eylem üret; aynı nesneye yönelik birden fazla hareket varsa tek ofset vektöründe birleştir.
-- Kullanıcı bir nesneyi rengiyle tanımlarsa ("mavi küp", "kırmızı olan"), sahnedeki "color" alanına bakarak doğru "target" nesnesini eşleştir.
-- Sahnede aynı türden birden fazla nesne varsa ve kullanıcı renk/isim belirtmeden genel konuştuysa ("küpü kaydır"), renklerini belirterek hangi küpü istediğini sor.
-- Eğer kullanıcı komutta hiçbir nesne adı veya rengi belirtmemişse ("5 birim yukarı kaldır", "2 birim sağa kaydır"), önceki tamamlanmış veya iptal edilmiş komutlardaki nesneyi varsayma; mutlaka "ask_user" ile hangi nesneyi hareket ettirmek istediğini sor. (İstisna: "tüm nesneleri başlangıç konumuna döndür" veya "sahneyi sıfırla" gibi tüm sahneyi kapsayan komutlar).
-- BAŞLANGIÇ KONUMUNA DÖNME KURALI: Kullanıcı bir nesneyi veya tüm nesneleri "başlangıç konumuna döndür / ilk yerine getir / sıfırla" derse, yukarıdaki "Başlangıç Konumları" listesindeki hedef koordinat [x0, y0, z0] ile nesnenin GÜNCEL konumu [x, y, z] arasındaki farkı hesapla: pos = [x0 - x, y0 - y, z0 - z]. Eğer nesne zaten başlangıç konumundaysa bunu belirterek "reject_command" döndür.
-- ÖNCEKİ KONUMA DÖNME KURALI: Kullanıcı bir nesneyi "önceki konumuna taşı / geri al / eski yerine koy" derse, "Nesnelerin Bir Önceki Konumları" sözlüğüne bak. İlgili nesnenin kaydı varsa pos = [x_prev - x, y_prev - y, z_prev - z] vektörünü üret. Kaydı yoksa (henüz hareket ettirilmemişse) bunu belirterek "reject_command" döndür.
-- Sahnede olmayan nesneler veya çalışma alanı sınırını aşan hareketler için ASLA "action" üretme, "reject_command" döndür.
-- "pos" mutlak koordinat değil, ofset [dx, dy, dz] değeridir ("sağa" +x, "sola" -x, "yukarı/havaya" +y, "aşağı" -y, "ileri" +z, "geri" -z).
-- Miktar belirtilmemişse varsayılan adımı 2 birim al.
-- Yanıtında JSON dışında HİÇBİR açıklama veya markdown yazısı yazma.
-"""
-
-
+# ---------------------------------------------------------
+# GEMINI
+# ---------------------------------------------------------
 def ask_gemini(user_prompt: str) -> dict:
-    """Kullanıcının komutunu Pydantic şema doğrulaması ve Retry/Fallback kalkanıyla Gemini'ye sorar."""
+    """Komutu Gemini Function Calling + Semantik Çözücü ile işler ve diyalog belleğini günceller."""
     global CHAT_HISTORY
-    dynamic_instruction = build_system_instruction()
+    if client is None:
+        return {
+            "type": "api_error",
+            "message": "GEMINI_API_KEY ortam değişkeni tanımlı değil. Anahtarı tanımlayıp uygulamayı yeniden başlatın.",
+            "error_detail": "missing api key",
+            "_attempts": 0,
+        }
 
-    canonical_targets = {}
-    current_positions = {}
-    for obj in CURRENT_SCENE_STATE.get("objects", []):
-        raw_name = str(obj.get("name", "")).strip()
-        if raw_name:
-            key = raw_name.lower()
-            canonical_targets[key] = raw_name
-            current_positions[key] = [float(c) for c in obj.get("position", [0.0, 0.0, 0.0])]
-
+    scene_objects = CURRENT_SCENE_STATE.get("objects", [])
+    memory = MEMORY.as_dict()
     result = generate_validated_response(
         client=client,
-        model_name="gemini-3.8-flash",
+        model_name=GEMINI_MODEL,
         user_prompt=user_prompt,
-        system_instruction=dynamic_instruction,
+        system_instruction=build_system_instruction(scene_objects, memory),
         chat_history=CHAT_HISTORY,
-        canonical_targets=canonical_targets,
-        current_positions=current_positions,
+        scene_objects=scene_objects,
+        memory=memory,
         max_retries=2,
     )
 
-    # Yalnızca doğrulamadan geçmiş sağlıklı yanıtları diyalog belleğine yaz (Fallback/API hatası belleği kirletmez)
     if result.get("type") in ("action", "ask_user", "reject_command"):
-        CHAT_HISTORY.append(f"Kullanıcı: {user_prompt}")
-        CHAT_HISTORY.append(f"Ajan Yanıtı: {result.get('_raw_json', '')}")
-        if len(CHAT_HISTORY) > 8:
-            CHAT_HISTORY = CHAT_HISTORY[-8:]
-
+        CHAT_HISTORY.extend(history_turns(user_prompt, result))
+        CHAT_HISTORY = CHAT_HISTORY[-8:]
     return result
 
 
 # ---------------------------------------------------------
-# ARKA PLAN WEBSOCKET SUNUCUSU (UNITY BAĞLANTISI)
+# WEBSOCKET SUNUCUSU (UNITY)
 # ---------------------------------------------------------
 async def ws_handler(websocket):
-    global ACTIVE_WEBSOCKET, CURRENT_SCENE_STATE, POSITION_HISTORY
+    global ACTIVE_WEBSOCKET, CURRENT_SCENE_STATE, LAST_UNITY_RESULT
     ACTIVE_WEBSOCKET = websocket
     first_state_received = False
     print(f"[WebSocket] Unity istemcisi bağlandı: {websocket.remote_address}")
@@ -340,447 +159,393 @@ async def ws_handler(websocket):
         async for message in websocket:
             try:
                 data = json.loads(message)
-                if isinstance(data, dict) and data.get("type") == "scene_state":
-                    CURRENT_SCENE_STATE = data
-                    if not first_state_received:
-                        _init_spatial_memory(data, force=True)
-                        POSITION_HISTORY = {}
-                        first_state_received = True
-                    print(f"[WebSocket] Canlı sahne durumu güncellendi: {len(data.get('objects', []))} nesne.")
-                else:
-                    print(f"[WebSocket] Unity geri bildirimi: {message}")
             except json.JSONDecodeError:
                 print(f"[WebSocket] Unity mesajı: {message}")
+                continue
+
+            mtype = data.get("type") if isinstance(data, dict) else None
+            if mtype == "scene_state":
+                CURRENT_SCENE_STATE = data
+                if not first_state_received:
+                    MEMORY.reset(data.get("objects", []))  # yeni Play oturumu: başlangıç konumları + boş geçmiş
+                    first_state_received = True
+                    try:  # Gerçek sahneden mock_scene.json üretmek için anlık görüntü
+                        with open(LIVE_SNAPSHOT_PATH, "w", encoding="utf-8") as f:
+                            json.dump(data, f, ensure_ascii=False, indent=2)
+                    except OSError:
+                        pass
+                print(f"[WebSocket] Canlı sahne durumu güncellendi: {len(data.get('objects', []))} nesne.")
+                SCENE_SYNC.set()
+            elif mtype == "action_result":
+                LAST_UNITY_RESULT = data
+                print(f"[WebSocket] Unity eylem sonucu: {data}")
+            else:
+                print(f"[WebSocket] Unity geri bildirimi: {message}")
     except websockets.exceptions.ConnectionClosed:
         print("[WebSocket] Unity bağlantısı kesildi.")
     finally:
-        if ACTIVE_WEBSOCKET == websocket:
+        if ACTIVE_WEBSOCKET is websocket:
             ACTIVE_WEBSOCKET = None
 
 
 def start_ws_server_in_thread():
-    """WebSocket sunucusunu Gradio'yu bloklamadan ayrı bir arka plan thread'inde çalıştırır."""
+    """WebSocket sunucusunu Gradio'yu bloklamadan ayrı bir thread'de çalıştırır."""
     global WS_LOOP
-    WS_LOOP = asyncio.new_event_loop()
-    asyncio.set_event_loop(WS_LOOP)
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    WS_LOOP = loop
 
     async def run_server():
         print(f"[WebSocket] Sunucu başlatılıyor: ws://{HOST}:{PORT}")
-        async with websockets.serve(ws_handler, HOST, PORT):
+        async with ws_serve(ws_handler, HOST, PORT):
             await asyncio.Future()
 
-    WS_LOOP.run_until_complete(run_server())
+    loop.run_until_complete(run_server())
 
 
 def send_actions_to_unity(actions: list) -> tuple[bool, str]:
-    """Seçilen eylem listesini JSON paketine çevirip WebSocket üzerinden Unity'ye iletir."""
     if not is_unity_connected():
         return False, "Unity bağlı değil."
-
-    payload = json.dumps({"type": "action", "actions": actions}, ensure_ascii=False)
+    clean = [{"action": a["action"], "target": a["target"], "pos": a["pos"]} for a in actions]
+    payload = json.dumps({"type": "action", "actions": clean}, ensure_ascii=False)
     try:
         future = asyncio.run_coroutine_threadsafe(ACTIVE_WEBSOCKET.send(payload), WS_LOOP)
         future.result(timeout=3.0)
         return True, "✅ Komut Unity sahnesine iletildi."
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         return False, f"⚠️ Unity'ye gönderim hatası: {e}"
 
 
-def apply_actions_to_mock_scene(actions: list):
-    """Onay verildiğinde mock_scene belleğindeki nesne koordinatlarını günceller."""
-    for act in actions:
-        if act.get("action") == "move":
-            target_name = str(act.get("target", "")).lower()
-            pos = act.get("pos", [0.0, 0.0, 0.0])
-            for obj in CURRENT_SCENE_STATE.get("objects", []):
-                if str(obj.get("name", "")).lower() == target_name and len(pos) == 3:
-                    cur_pos = obj.get("position", [0.0, 0.0, 0.0])
-                    obj["position"] = [
-                        round(cur_pos[0] + pos[0], 2),
-                        round(cur_pos[1] + pos[1], 2),
-                        round(cur_pos[2] + pos[2], 2),
-                    ]
+# ---------------------------------------------------------
+# EYLEM UYGULAMA
+# ---------------------------------------------------------
+def dispatch_actions(actions: list, source_label: str, tool_calls: list[str] | None = None, force_mock: bool = False) -> str:
+    """
+    Eylemleri Unity'ye (veya mock sahneye) uygular. Konum geçmişi YALNIZCA başarılı uygulamadan sonra güncellenir.
+    Unity modunda hareketin bitip yeni sahne durumunun gelmesi beklenir; böylece sonraki komut güncel konumları görür.
+    """
+    global LAST_UNITY_RESULT
+    scene_objs = CURRENT_SCENE_STATE.get("objects", [])
+    snapshot = MEMORY.snapshot(actions, scene_objs)  # hareketten ÖNCEKİ konumlar
+    undo_targets = {str(a["target"]).lower() for a in actions if a.get("undo")}
 
-
-def dispatch_actions(actions: list, source_label: str, force_mock: bool = False) -> str:
-    """Konumu hareketten önce kaydeder, eylemleri uygular; gönderim başarısızsa kaydı geri alır."""
-    record_positions_before_action(actions)  # hareketten ÖNCE
+    sync_note = ""
     if is_unity_connected() and not force_mock:
+        SCENE_SYNC.clear()
+        LAST_UNITY_RESULT = None
         ok, status_text = send_actions_to_unity(actions)
         if not ok:
-            # Gönderilemedi: az önce eklenen kayıtları geri al
-            for act in actions:
-                stack = POSITION_HISTORY.get(str(act.get("target", "")).lower())
-                if stack:
-                    stack.pop()
             return f"❌ **Eylem Uygulanamadı ({source_label}):** {status_text}"
+
+        synced = SCENE_SYNC.wait(timeout=UNITY_SYNC_TIMEOUT)
+        res = LAST_UNITY_RESULT
+        if res is not None and not res.get("ok", True):
+            return (
+                f"❌ **Unity eylemi tam uygulayamadı ({source_label}):** {res.get('message', 'bilinmeyen hata')} "
+                f"({res.get('executed', 0)}/{res.get('total', len(actions))} adım)."
+            )
+        if not synced:
+            sync_note = "\n⚠️ *Unity'den güncel sahne durumu zamanında gelmedi; sonraki komut eski konumları görebilir.*"
     else:
-        apply_actions_to_mock_scene(actions)
+        apply_actions_to_scene(scene_objs, actions)
         status_text = "✅ Onay verildi: Komut `mock_scene` simülasyonu üzerinde işlendi."
 
-    action_lines = [
-        f"• **{act.get('target')}** nesnesi `{act.get('pos')}` vektörü kadar hareket ettirildi."
-        for act in actions
-    ]
-    return (
-        f"**[Eylem Onaylandı]** ({source_label})\n"
-        + "\n".join(action_lines)
-        + f"\n\n*{status_text}*"
-    )
+    MEMORY.commit(snapshot, undo_targets)
+
+    lines = []
+    for act in actions:
+        lbl = f" *({act['step_label']})*" if act.get("step_label") else ""
+        lines.append(f"• **{act.get('target')}** nesnesi `{act.get('pos')}` vektörü kadar hareket ettirildi.{lbl}")
+
+    tool_badge = f"\n🛠️ **Çağrılan Araç(lar):** `{', '.join(tool_calls)}`" if tool_calls else ""
+    return f"**[Eylem Onaylandı]** ({source_label})" + tool_badge + "\n" + "\n".join(lines) + f"\n\n*{status_text}*{sync_note}"
 
 
 # ---------------------------------------------------------
-# ORTAK KOMUT İŞLEME HATTI (OUTPUT GUARD + SWEPT AABB + MOCK)
+# ORTAK KOMUT İŞLEME HATTI
 # ---------------------------------------------------------
+YES_DEFAULT = "✅ Evet, devam et"
+NO_DEFAULT = "❌ Hayır, iptal et"
+
+
 def execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tuple[str, bool, str, str]:
-    """
-    Dönüş: (sohbet_mesaji, onay_bekleniyor_mu, evet_buton_etiketi, hayir_buton_etiketi)
-    """
+    """Dönüş: (sohbet_mesajı, onay_bekleniyor_mu, evet_etiketi, hayır_etiketi)"""
     global PENDING_DECISION
     parsed = ask_gemini(normalized_command)
     res_type = parsed.get("type")
+    tool_calls = parsed.get("tool_calls_summary", [])
 
     if res_type == "api_error":
-        msg = parsed.get("message", API_ERROR_MESSAGE)
-        return f"🔌 **Bağlantı / API Hatası:** {msg}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+        return f"🔌 **Bağlantı / API Hatası:** {parsed.get('message', API_ERROR_MESSAGE)}", False, YES_DEFAULT, NO_DEFAULT
 
     if res_type == "fallback":
-        msg = parsed.get("message", FALLBACK_MESSAGE)
-        return f"🛡️ **Güvenlik Kalkanı (Fallback):** {msg}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+        return f"🛡️ **Güvenlik Kalkanı (Fallback):** {parsed.get('message', FALLBACK_MESSAGE)}", False, YES_DEFAULT, NO_DEFAULT
 
-    if res_type == "action":
-        actions = parsed.get("actions", [])
+    if res_type == "ask_user":
+        return f"🤔 **Netleştirme Sorusu:** {parsed.get('question', 'Lütfen hangi nesneyi kastettiğinizi netleştirin.')}", False, YES_DEFAULT, NO_DEFAULT
 
-        # 1. ÖNCE SÜREKLİ ZAMANLI SWEPT AABB ÇARPIŞMA KONTROLÜ YAP
-        col_report = check_action_collisions(actions)
-        if col_report["has_collision"]:
-            obj_info = col_report["obj_info"]
-            safe_actions = col_report["safe_actions"]
+    if res_type == "reject_command":
+        return f"🚫 **Komut Reddedildi:** {parsed.get('reason', 'Bu komut mevcut sahne koşullarında uygulanamaz.')}", False, YES_DEFAULT, NO_DEFAULT
 
-            conflict_lines = [
-                f"• {_format_obj_label(src, obj_info)} ile {_format_obj_label(dst, obj_info)} `{pos}` noktasında çarpışıyor."
-                for src, dst, pos in col_report["collisions"]
-            ]
+    if res_type != "action":
+        return f"🛡️ **Güvenlik Kalkanı (Fallback):** {FALLBACK_MESSAGE}", False, YES_DEFAULT, NO_DEFAULT
 
-            # Güvenli alternatif yoksa zorla uygulamaya izin verme; işlemi doğrudan engelle
-            if not safe_actions:
-                msg = (
-                    "🚨 **Çarpışma Riski: İşlem Güvenlik Nedeniyle Engellendi!**\n"
-                    + "\n".join(conflict_lines)
-                    + "\n\n*Güvenli bir alternatif hareket bulunamadığı için hiçbir nesne oynatılmadı.*"
-                )
-                return msg, False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+    actions = parsed.get("actions", [])
+    scene_objs = CURRENT_SCENE_STATE.get("objects", [])
 
-            safe_labels = ", ".join(
-                _format_obj_label(str(a.get("target", "")).lower(), obj_info)
-                for a in safe_actions
-            )
-            yes_label = f"✅ Yalnızca güvenli olanı uygula ({', '.join(a.get('target') for a in safe_actions)})"
-            question_line = f"Yalnızca {safe_labels} nesnesini hareket ettirelim mi, yoksa işlemi iptal mi edelim?"
-
-            PENDING_DECISION = {
-                "kind": "collision",
-                "all_actions": actions,
-                "safe_actions": safe_actions,
-                "source_label": raw_source_label,
-                "unity_at_plan": is_unity_connected(),
-            }
-            warn_msg = (
-                "🚨 **Çarpışma Riski Tespit Edildi!**\n"
-                + "\n".join(conflict_lines)
-                + f"\n\n**{question_line}**\n"
-                "*(Seçim yapılana kadar yeni komut girişi kilitlenmiştir.)*"
-            )
-            return warn_msg, True, yes_label, "❌ İşlemi iptal et"
-
-        # 2. ÇARPIŞMA YOKSA VE UNITY BAĞLIYSA DOĞRUDAN UYGULA
-        if is_unity_connected():
-            reply = dispatch_actions(actions, raw_source_label)
-            return reply, False, "✅ Evet, devam et", "❌ Hayır, iptal et"
-
-        # 3. ÇARPIŞMA YOK AMA UNITY BAĞLI DEĞİLSE MOCK ONAYI İSTE
-        PENDING_DECISION = {
-            "kind": "mock",
-            "all_actions": actions,
-            "safe_actions": actions,
-            "source_label": raw_source_label,
-        }
-        preview_lines = [
-            f"• **{act.get('target')}** → `{act.get('pos')}`"
-            for act in actions
+    # 1. ÇARPIŞMA KONTROLÜ (gerçek boyutlu Swept AABB)
+    col = check_action_collisions(actions, scene_objs)
+    if col["has_collision"]:
+        obj_info = col["obj_info"]
+        safe_actions = col["safe_actions"]
+        conflict_lines = [
+            f"• {_format_obj_label(src, obj_info)} ile {_format_obj_label(dst, obj_info)} `{pos}` noktasında çarpışıyor."
+            for src, dst, pos in col["collisions"]
         ]
-        prompt_msg = (
-            "⚠️ **Unity Bağlı Değil!**\n"
-            "Unity editöründe Play modu aktif görünmüyor. Aşağıdaki eylem planı hazırlandı:\n"
-            + "\n".join(preview_lines)
-            + "\n\n**Unity aktif değil, `mock_scene` üzerinden işleme devam edilsin mi?**\n"
-            "*(Devam etmek için aşağıdaki seçeneklerden birini seçin; seçim yapılana kadar yeni komut girişi kilitlenmiştir.)*"
+
+        if not safe_actions:
+            msg = (
+                "🚨 **Çarpışma Riski: İşlem Güvenlik Nedeniyle Engellendi!**\n"
+                + "\n".join(conflict_lines)
+                + "\n\n*Güvenli bir alternatif hareket bulunamadığı için hiçbir nesne oynatılmadı.*"
+            )
+            return msg, False, YES_DEFAULT, NO_DEFAULT
+
+        safe_target_names = list(dict.fromkeys(str(a.get("target", "")) for a in safe_actions))
+        safe_labels = ", ".join(_format_obj_label(t.lower(), obj_info) for t in safe_target_names)
+        PENDING_DECISION = {
+            "kind": "collision",
+            "all_actions": actions,
+            "safe_actions": safe_actions,
+            "tool_calls": tool_calls,
+            "source_label": raw_source_label,
+            "unity_at_plan": is_unity_connected(),
+        }
+        warn = (
+            "🚨 **Çarpışma Riski Tespit Edildi!**\n"
+            + "\n".join(conflict_lines)
+            + f"\n\n**Yalnızca {safe_labels} nesnesini hareket ettirelim mi, yoksa işlemi iptal mi edelim?**\n"
+            "*(Seçim yapılana kadar yeni komut girişi kilitlenmiştir.)*"
         )
-        return prompt_msg, True, "✅ Evet, devam et", "❌ Hayır, iptal et"
+        return warn, True, f"✅ Yalnızca güvenli olanı uygula ({', '.join(safe_target_names)})", "❌ İşlemi iptal et"
 
-    elif res_type == "ask_user":
-        question = parsed.get("question", "Lütfen hangi nesneyi kastettiğinizi netleştirin.")
-        return f"🤔 **Netleştirme Sorusu:** {question}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+    # 2. ÇARPIŞMA YOK + UNITY BAĞLI -> DOĞRUDAN UYGULA
+    if is_unity_connected():
+        return dispatch_actions(actions, raw_source_label, tool_calls=tool_calls), False, YES_DEFAULT, NO_DEFAULT
 
-    elif res_type == "reject_command":
-        reason = parsed.get("reason", "Bu komut mevcut sahne koşullarında uygulanamaz.")
-        return f"🚫 **Komut Reddedildi:** {reason}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
+    # 3. ÇARPIŞMA YOK + UNITY BAĞLI DEĞİL -> MOCK ONAYI
+    PENDING_DECISION = {
+        "kind": "mock",
+        "all_actions": actions,
+        "safe_actions": actions,
+        "tool_calls": tool_calls,
+        "source_label": raw_source_label,
+    }
+    preview = [
+        f"• **{a.get('target')}** → `{a.get('pos')}`" + (f" *({a['step_label']})*" if a.get("step_label") else "")
+        for a in actions
+    ]
+    tool_badge = f"\n🛠️ **Çağrılan Araç(lar):** `{', '.join(tool_calls)}`" if tool_calls else ""
+    prompt = (
+        "⚠️ **Unity Bağlı Değil!**" + tool_badge
+        + "\nUnity editöründe Play modu aktif görünmüyor. Aşağıdaki eylem planı hazırlandı:\n"
+        + "\n".join(preview)
+        + "\n\n**Unity aktif değil, `mock_scene` üzerinden işleme devam edilsin mi?**\n"
+        "*(Seçim yapılana kadar yeni komut girişi kilitlenmiştir.)*"
+    )
+    return prompt, True, YES_DEFAULT, NO_DEFAULT
 
-    else:
-        return f"🛡️ **Güvenlik Kalkanı (Fallback):** {FALLBACK_MESSAGE}", False, "✅ Evet, devam et", "❌ Hayır, iptal et"
 
-
-def _ui_lock_updates(lock: bool, yes_label: str = "✅ Evet, devam et", no_label: str = "❌ Hayır, iptal et"):
-    """Onay beklenirken girdi bileşenlerini kilitler ve buton etiketlerini günceller."""
+# ---------------------------------------------------------
+# UI YARDIMCILARI
+# Çıktı sırası (UI_OUTPUTS ile birebir): chatbot, text_input, audio_input, confirm_row, yes_btn, no_btn,
+#                                         send_audio_btn, send_text_btn
+# Not: Bir bileşen outputs listesinde yalnızca BİR kez geçmelidir; bu yüzden değer ve kilit durumu tek update'te.
+# ---------------------------------------------------------
+def _ui(history, lock: bool, yes: str = YES_DEFAULT, no: str = NO_DEFAULT, clear_text: bool = True, clear_audio: bool = False):
+    text_update = gr.update(value="", interactive=not lock) if clear_text else gr.update(interactive=not lock)
+    audio_update = gr.update(value=None, interactive=not lock) if clear_audio else gr.update(interactive=not lock)
     return (
-        gr.update(visible=lock),               # confirm_row
-        gr.update(value=yes_label),            # confirm_yes_btn
-        gr.update(value=no_label),             # confirm_no_btn
-        gr.update(interactive=not lock),       # audio_input
-        gr.update(interactive=not lock),       # send_audio_btn
-        gr.update(interactive=not lock),       # text_input
-        gr.update(interactive=not lock),       # send_text_btn
+        history,
+        text_update,
+        audio_update,
+        gr.update(visible=lock),
+        gr.update(value=yes),
+        gr.update(value=no),
+        gr.update(interactive=not lock),
+        gr.update(interactive=not lock),
     )
 
 
 # ---------------------------------------------------------
-# GRADIO ARAYÜZ OLAY FONKSİYONLARI
+# GRADIO OLAY İŞLEYİCİLERİ
 # ---------------------------------------------------------
 def handle_text_submit(user_text: str, history: list):
-    """Yazılı komut gönderildiğinde çalışır."""
-    if PENDING_DECISION is not None:
-        return ("", history, *_ui_lock_updates(True))
+    with PIPELINE_LOCK:
+        if PENDING_DECISION is not None:
+            return _ui(history, True, clear_text=False)
+        if not user_text or not user_text.strip():
+            return _ui(history, False, clear_text=True)
 
-    if not user_text or not user_text.strip():
-        return ("", history, *_ui_lock_updates(False))
+        normalized = normalize_turkish_text(user_text)
+        if not normalized:
+            history.append({"role": "user", "content": user_text})
+            history.append({"role": "assistant", "content": "⚠️ Geçerli bir komut algılanamadı."})
+            return _ui(history, False)
 
-    normalized = normalize_turkish_text(user_text)
-    if not normalized:
-        history.append({"role": "user", "content": user_text})
-        history.append({"role": "assistant", "content": "⚠️ Geçerli bir komut algılanamadı."})
-        return ("", history, *_ui_lock_updates(False))
-
-    display_user = f"⌨️ {user_text}\n*(Normalize: `{normalized}`)*"
-    agent_reply, needs_confirm, yes_lbl, no_lbl = execute_agent_pipeline(normalized, "Yazılı Girdi")
-
-    history.append({"role": "user", "content": display_user})
-    history.append({"role": "assistant", "content": agent_reply})
-    return ("", history, *_ui_lock_updates(needs_confirm, yes_lbl, no_lbl))
+        reply, needs_confirm, yes_lbl, no_lbl = execute_agent_pipeline(normalized, "Yazılı Girdi")
+        history.append({"role": "user", "content": f"⌨️ {user_text}\n*(Normalize: `{normalized}`)*"})
+        history.append({"role": "assistant", "content": reply})
+        return _ui(history, needs_confirm, yes_lbl, no_lbl)
 
 
 def handle_audio_submit(audio_path: str, history: list):
-    """Mikrofon kaydı gönderildiğinde çalışır."""
-    if PENDING_DECISION is not None:
-        return (None, history, *_ui_lock_updates(True))
+    with PIPELINE_LOCK:
+        if PENDING_DECISION is not None:
+            return _ui(history, True, clear_text=False)
+        if not audio_path:
+            history.append({"role": "assistant", "content": "⚠️ Ses kaydı bulunamadı. Mikrofona konuşup tekrar gönderin."})
+            return _ui(history, False, clear_text=False, clear_audio=True)
 
-    if not audio_path:
-        history.append({"role": "assistant", "content": "⚠️ Ses kaydı bulunamadı. Mikrofona konuşup tekrar gönderin."})
-        return (None, history, *_ui_lock_updates(False))
+        success, result_text = transcribe_audio(audio_path)
+        if not success:
+            history.append({"role": "assistant", "content": f"🎙️ **Ses Modülü Bilgisi:** {result_text}"})
+            return _ui(history, False, clear_text=False, clear_audio=True)
 
-    success, result_text = transcribe_audio(audio_path)
-
-    if not success:
-        history.append({"role": "assistant", "content": f"🎙️ **Ses Modülü Bilgisi:** {result_text}"})
-        return (None, history, *_ui_lock_updates(False))
-
-    display_user = f"🎙️ *(Sesli Komut - Whisper)*: **`{result_text}`**"
-    agent_reply, needs_confirm, yes_lbl, no_lbl = execute_agent_pipeline(result_text, "Sesli Girdi")
-
-    history.append({"role": "user", "content": display_user})
-    history.append({"role": "assistant", "content": agent_reply})
-    return (None, history, *_ui_lock_updates(needs_confirm, yes_lbl, no_lbl))
+        reply, needs_confirm, yes_lbl, no_lbl = execute_agent_pipeline(result_text, "Sesli Girdi")
+        history.append({"role": "user", "content": f"🎙️ *(Sesli Komut - Whisper)*: **`{result_text}`**"})
+        history.append({"role": "assistant", "content": reply})
+        return _ui(history, needs_confirm, yes_lbl, no_lbl, clear_text=False, clear_audio=True)
 
 
 def handle_decision_confirm(history: list):
-    """Onay butonuna basıldığında (çarpışma güvenli filtresi veya mock onayı) eylemi uygular."""
+    """Onay butonu: çarpışma-güvenli filtre veya mock onayı."""
     global PENDING_DECISION
-    if PENDING_DECISION is None:
-        return (history, *_ui_lock_updates(False))
+    with PIPELINE_LOCK:
+        if PENDING_DECISION is None:
+            return _ui(history, False, clear_text=False)
 
-    pending = PENDING_DECISION
-    PENDING_DECISION = None
+        pending, PENDING_DECISION = PENDING_DECISION, None
+        kind, source_label = pending["kind"], pending["source_label"]
+        tool_calls = pending.get("tool_calls", [])
 
-    kind = pending["kind"]
-    source_label = pending["source_label"]
+        def say(text, lock=False, yes=YES_DEFAULT, no=NO_DEFAULT):
+            history.append({"role": "assistant", "content": text})
+            return _ui(history, lock, yes, no, clear_text=False)
 
-    if kind == "collision":
-        chosen_actions = pending["safe_actions"]
-        if not chosen_actions:
-            history.append({
-                "role": "assistant",
-                "content": "🚨 **İşlem Engellendi:** Uygulanabilecek güvenli bir eylem bulunamadı."
-            })
-            return (history, *_ui_lock_updates(False))
+        if kind == "collision":
+            chosen = pending["safe_actions"]
+            if not chosen:
+                return say("🚨 **İşlem Engellendi:** Uygulanabilecek güvenli bir eylem bulunamadı.")
+            if pending["unity_at_plan"] != is_unity_connected():
+                return say("⚠️ Unity bağlantı durumu bu arada değişti. Komutu tekrar verin.")
+            if check_action_collisions(chosen, CURRENT_SCENE_STATE.get("objects", []))["has_collision"]:
+                return say("🚨 Sahne değişmiş, plan artık güvenli değil. Komutu tekrar verin.")
 
-        # Plan hazırlandıktan sonra Unity bağlantısı değiştiyse plan geçersizdir
-        if pending["unity_at_plan"] != is_unity_connected():
-            history.append({
-                "role": "assistant",
-                "content": "⚠️ Unity bağlantı durumu bu arada değişti. Komutu tekrar verin."
-            })
-            return (history, *_ui_lock_updates(False))
+            if not is_unity_connected():
+                PENDING_DECISION = {
+                    "kind": "mock", "all_actions": chosen, "safe_actions": chosen,
+                    "tool_calls": tool_calls, "source_label": source_label,
+                }
+                preview = [f"• **{a.get('target')}** → `{a.get('pos')}`" for a in chosen]
+                return say(
+                    "⚠️ **Unity Bağlı Değil!**\nSeçilen güvenli eylem planı hazır:\n" + "\n".join(preview)
+                    + "\n\n**`mock_scene` üzerinde uygulansın mı?**",
+                    lock=True,
+                )
+            return say(dispatch_actions(chosen, source_label, tool_calls=tool_calls))
 
-        # Onay anında güncel konumlarla tekrar kontrol et
-        if check_action_collisions(chosen_actions)["has_collision"]:
-            history.append({
-                "role": "assistant",
-                "content": "🚨 Sahne değişmiş, plan artık güvenli değil. Komutu tekrar verin."
-            })
-            return (history, *_ui_lock_updates(False))
-
-        if not is_unity_connected():
-            PENDING_DECISION = {
-                "kind": "mock",
-                "all_actions": chosen_actions,
-                "safe_actions": chosen_actions,
-                "source_label": source_label,
-            }
-            preview_lines = [f"• **{act.get('target')}** → `{act.get('pos')}`" for act in chosen_actions]
-            history.append({
-                "role": "assistant",
-                "content": (
-                    "⚠️ **Unity Bağlı Değil!**\n"
-                    "Seçilen güvenli eylem planı hazır:\n"
-                    + "\n".join(preview_lines)
-                    + "\n\n**`mock_scene` üzerinde uygulansın mı?**"
-                ),
-            })
-            return (history, *_ui_lock_updates(True, "✅ Evet, devam et", "❌ Hayır, iptal et"))
-
-        reply = dispatch_actions(chosen_actions, source_label)
-        history.append({"role": "assistant", "content": reply})
-        return (history, *_ui_lock_updates(False))
-
-    # kind == "mock"
-    if is_unity_connected():
-        history.append({
-            "role": "assistant",
-            "content": "⚠️ Unity bu arada bağlandı. Plan mock sahnesine göre hazırlanmıştı; komutu tekrar verin."
-        })
-        return (history, *_ui_lock_updates(False))
-
-    reply = dispatch_actions(pending["all_actions"], f"{source_label} - Mock", force_mock=True)
-    history.append({"role": "assistant", "content": reply})
-    return (history, *_ui_lock_updates(False))
+        # kind == "mock"
+        if is_unity_connected():
+            return say("⚠️ Unity bu arada bağlandı. Plan mock sahnesine göre hazırlanmıştı; komutu tekrar verin.")
+        return say(dispatch_actions(pending["all_actions"], f"{source_label} - Mock", tool_calls=tool_calls, force_mock=True))
 
 
 def handle_decision_cancel(history: list):
-    """İptal butonuna basıldığında bekleyen eylemi iptal eder, hayalet bağlamı temizler ve kilidi açar."""
+    """İptal: bekleyen eylemi atar, diyalog belleğindeki hayalet bağlamı temizler, kilidi açar."""
     global PENDING_DECISION, CHAT_HISTORY
-    pending = PENDING_DECISION
-    PENDING_DECISION = None
+    with PIPELINE_LOCK:
+        pending, PENDING_DECISION = PENDING_DECISION, None
 
-    if len(CHAT_HISTORY) >= 2:
-        CHAT_HISTORY = CHAT_HISTORY[:-2]
-    CHAT_HISTORY.append("Sistem Notu: Önceki eylem kullanıcı tarafından iptal edildi; yeni komutta nesne belirtilmezse mutlaka sor.")
+        if len(CHAT_HISTORY) >= 2:
+            CHAT_HISTORY = CHAT_HISTORY[:-2]
+        CHAT_HISTORY.append({
+            "role": "user",
+            "text": "Sistem Notu: Önceki eylem kullanıcı tarafından iptal edildi; yeni komutta nesne belirtilmezse mutlaka sor.",
+        })
+        CHAT_HISTORY.append({
+            "role": "model",
+            "text": "Anlaşıldı, iptal edilen eylemi yok sayıyorum.",
+        })
+        
 
-    cancel_reason = (
-        "Çarpışma riski nedeniyle işlem iptal edildi; hiçbir nesne hareket ettirilmedi."
-        if pending and pending.get("kind") == "collision"
-        else "`mock_scene` üzerinde değişiklik yapılmadı."
-    )
-    history.append({
-        "role": "assistant",
-        "content": f"🛑 **İşlem İptal Edildi:** {cancel_reason}"
-    })
-    return (history, *_ui_lock_updates(False))
+        reason = (
+            "Çarpışma riski nedeniyle işlem iptal edildi; hiçbir nesne hareket ettirilmedi."
+            if pending and pending.get("kind") == "collision"
+            else "`mock_scene` üzerinde değişiklik yapılmadı."
+        )
+        history.append({"role": "assistant", "content": f"🛑 **İşlem İptal Edildi:** {reason}"})
+        return _ui(history, False, clear_text=False)
 
 
 def reset_dialogue_memory():
-    """Sohbet geçmişini, diyalog belleğini ve bekleyen onay kilidini sıfırlar."""
+    """Sohbet geçmişini ve bekleyen onayı sıfırlar. (Konum belleği — başlangıç/önceki — korunur.)"""
     global CHAT_HISTORY, PENDING_DECISION
-    CHAT_HISTORY = []
-    PENDING_DECISION = None
-    return ([], None, "", *_ui_lock_updates(False))
+    with PIPELINE_LOCK:
+        CHAT_HISTORY = []
+        PENDING_DECISION = None
+        return _ui([], False, clear_text=True, clear_audio=True)
 
 
 # ---------------------------------------------------------
-# GRADIO ARAYÜZ TASARIMI
+# GRADIO ARAYÜZ
 # ---------------------------------------------------------
+def _make_chatbot():
+    try:  # Gradio 4/5: 'messages' biçimi açıkça istenmeli; Gradio 6'da parametre kaldırıldı
+        return gr.Chatbot(label="Ajan Etkileşim Ekranı", height=400, type="messages")
+    except TypeError:
+        return gr.Chatbot(label="Ajan Etkileşim Ekranı", height=400)
+
+
 def create_ui():
-    with gr.Blocks(title="3D LLM Ajanı - Ses & Sohbet Kontrol Paneli") as demo:
+    with gr.Blocks(title="3D LLM Ajanı - Function Calling & Kontrol Paneli") as demo:
         status_banner = gr.Markdown(value=get_status_markdown())
-
         status_timer = gr.Timer(value=2.0)
         status_timer.tick(fn=get_status_markdown, inputs=[], outputs=[status_banner])
 
-        chatbot = gr.Chatbot(
-            label="Ajan Etkileşim Ekranı",
-            height=400,
-        )
+        chatbot = _make_chatbot()
 
         with gr.Row(visible=False) as confirm_row:
-            confirm_yes_btn = gr.Button("✅ Evet, devam et", variant="primary")
-            confirm_no_btn = gr.Button("❌ Hayır, iptal et", variant="stop")
+            confirm_yes_btn = gr.Button(YES_DEFAULT, variant="primary")
+            confirm_no_btn = gr.Button(NO_DEFAULT, variant="stop")
 
         with gr.Row():
             with gr.Column(scale=1):
-                audio_input = gr.Audio(
-                    sources=["microphone"],
-                    type="filepath",
-                    label="🎙️ Sesli Komut Kaydet",
-                )
+                audio_input = gr.Audio(sources=["microphone"], type="filepath", label="🎙️ Sesli Komut Kaydet")
                 send_audio_btn = gr.Button("🎤 Sesi Çözümle ve Gönder", variant="primary")
-
             with gr.Column(scale=2):
                 text_input = gr.Textbox(
                     label="⌨️ Yazılı Komut (Yedek / Doğrudan Girdi)",
-                    placeholder="Örn: Mavi küpü 3 birim yukarı kaldır...",
+                    placeholder="Örn: Kırmızı küpü beyaz masanın üstüne koy veya aracı kahverengi kapıya ilerlet...",
                     lines=2,
                 )
                 with gr.Row():
                     send_text_btn = gr.Button("📤 Yazılı Gönder", variant="secondary")
-                    clear_btn = gr.Button("🗑️ Belleği Temizle")
+                    clear_btn = gr.Button("🗑️ Sohbeti Temizle")
 
-        lockable_outputs = [
-            confirm_row,
-            confirm_yes_btn,
-            confirm_no_btn,
-            audio_input,
-            send_audio_btn,
-            text_input,
-            send_text_btn,
-        ]
+        ui_outputs = [chatbot, text_input, audio_input, confirm_row, confirm_yes_btn, confirm_no_btn, send_audio_btn, send_text_btn]
 
-        send_text_btn.click(
-            fn=handle_text_submit,
-            inputs=[text_input, chatbot],
-            outputs=[text_input, chatbot, *lockable_outputs],
-        )
-        text_input.submit(
-            fn=handle_text_submit,
-            inputs=[text_input, chatbot],
-            outputs=[text_input, chatbot, *lockable_outputs],
-        )
-        send_audio_btn.click(
-            fn=handle_audio_submit,
-            inputs=[audio_input, chatbot],
-            outputs=[audio_input, chatbot, *lockable_outputs],
-        )
-        confirm_yes_btn.click(
-            fn=handle_decision_confirm,
-            inputs=[chatbot],
-            outputs=[chatbot, *lockable_outputs],
-        )
-        confirm_no_btn.click(
-            fn=handle_decision_cancel,
-            inputs=[chatbot],
-            outputs=[chatbot, *lockable_outputs],
-        )
-        clear_btn.click(
-            fn=reset_dialogue_memory,
-            inputs=[],
-            outputs=[chatbot, audio_input, text_input, *lockable_outputs],
-        )
+        send_text_btn.click(handle_text_submit, [text_input, chatbot], ui_outputs)
+        text_input.submit(handle_text_submit, [text_input, chatbot], ui_outputs)
+        send_audio_btn.click(handle_audio_submit, [audio_input, chatbot], ui_outputs)
+        confirm_yes_btn.click(handle_decision_confirm, [chatbot], ui_outputs)
+        confirm_no_btn.click(handle_decision_cancel, [chatbot], ui_outputs)
+        clear_btn.click(reset_dialogue_memory, [], ui_outputs)
 
     return demo
 
 
 if __name__ == "__main__":
     load_mock_scene()
-
-    ws_thread = threading.Thread(target=start_ws_server_in_thread, daemon=True)
-    ws_thread.start()
-
-    ui = create_ui()
-    ui.launch(server_name="127.0.0.1", server_port=7860, inbrowser=True)
+    threading.Thread(target=start_ws_server_in_thread, daemon=True).start()
+    create_ui().launch(server_name="127.0.0.1", server_port=7860, inbrowser=True)

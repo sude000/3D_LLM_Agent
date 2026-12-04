@@ -1,8 +1,236 @@
 {
+  "type": "scene_state",
   "objects": [
-    {"name": "cube", "color": "kırmızı", "position": [0.0, 0.0, 0.0]},
-    {"name": "cube_2", "color": "mavi", "position": [0.0, 0.0, 3.0]},
-    {"name": "sphere", "color": "yeşil", "position": [3.0, 0.0, 0.0]},
-    {"name": "cylinder", "color": "sarı", "position": [-3.0, 0.0, 0.0]}
+    {
+      "name": "cube",
+      "color": "kırmızı",
+      "kind": "object",
+      "movable": true,
+      "position": [
+        -2.0,
+        0.5,
+        2.0
+      ],
+      "bounds_center": [
+        -2.0,
+        0.5,
+        2.0
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "sphere",
+      "color": "yeşil",
+      "kind": "object",
+      "movable": true,
+      "position": [
+        -5.0,
+        0.5,
+        2.0
+      ],
+      "bounds_center": [
+        -5.0,
+        0.5,
+        2.0
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "cylinder",
+      "color": "sarı",
+      "kind": "object",
+      "movable": true,
+      "position": [
+        1.5,
+        1.0,
+        3.0
+      ],
+      "bounds_center": [
+        1.5,
+        1.0,
+        3.0
+      ],
+      "size": [
+        1.0,
+        2.0,
+        1.0
+      ]
+    },
+    {
+      "name": "cube_2",
+      "color": "mavi",
+      "kind": "object",
+      "movable": true,
+      "position": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "bounds_center": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "round_table",
+      "color": "kahverengi",
+      "kind": "table",
+      "movable": false,
+      "position": [
+        -6.0,
+        0.0,
+        -2.0
+      ],
+      "bounds_center": [
+        -6.0,
+        0.38,
+        -2.0
+      ],
+      "size": [
+        1.2,
+        0.76,
+        1.2
+      ]
+    },
+    {
+      "name": "white_table",
+      "color": "beyaz",
+      "kind": "table",
+      "movable": false,
+      "position": [
+        4.0,
+        0.0,
+        1.0
+      ],
+      "bounds_center": [
+        4.0,
+        0.375,
+        1.0
+      ],
+      "size": [
+        2.4,
+        0.75,
+        1.2
+      ]
+    },
+    {
+      "name": "chair_1",
+      "color": "kahverengi",
+      "kind": "chair",
+      "movable": true,
+      "position": [
+        -7.2,
+        0.0,
+        -1.2
+      ],
+      "bounds_center": [
+        -7.2,
+        0.45,
+        -1.2
+      ],
+      "size": [
+        0.5,
+        0.9,
+        0.5
+      ]
+    },
+    {
+      "name": "chair_2",
+      "color": "kahverengi",
+      "kind": "chair",
+      "movable": true,
+      "position": [
+        -4.8,
+        0.0,
+        -1.4
+      ],
+      "bounds_center": [
+        -4.8,
+        0.45,
+        -1.4
+      ],
+      "size": [
+        0.5,
+        0.9,
+        0.5
+      ]
+    },
+    {
+      "name": "door_yellow",
+      "color": "sarı",
+      "kind": "door",
+      "movable": false,
+      "position": [
+        -1.0,
+        0.0,
+        -6.0
+      ],
+      "bounds_center": [
+        -1.0,
+        1.05,
+        -6.0
+      ],
+      "size": [
+        1.0,
+        2.1,
+        0.1
+      ]
+    },
+    {
+      "name": "door_brown",
+      "color": "kahverengi",
+      "kind": "door",
+      "movable": false,
+      "position": [
+        3.0,
+        0.0,
+        6.0
+      ],
+      "bounds_center": [
+        3.0,
+        1.05,
+        6.0
+      ],
+      "size": [
+        1.0,
+        2.1,
+        0.1
+      ]
+    },
+    {
+      "name": "electric_truck",
+      "color": "beyaz",
+      "kind": "vehicle",
+      "movable": true,
+      "position": [
+        9.0,
+        0.0,
+        3.0
+      ],
+      "bounds_center": [
+        9.0,
+        0.8,
+        3.0
+      ],
+      "size": [
+        2.0,
+        1.6,
+        4.5
+      ]
+    }
   ]
 }

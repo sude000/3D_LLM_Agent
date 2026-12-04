@@ -1,126 +1,371 @@
 {
-  "ambiguous_commands": [
+  "_aciklama": "Her komut: id, command, expected_type (action|ask_user|reject_command|collision). Opsiyonel: expected_tools, expected_targets, check.",
+  "action_commands": [
     {
       "id": 1,
-      "command": "Nesneyi 3 birim sağa kaydır",
-      "expected_type": "ask_user",
-      "description": "Nesne adı belirtilmemiş (Hangi nesne?)"
+      "command": "Kırmızı küpü beyaz masanın üstüne koy",
+      "expected_type": "action",
+      "expected_tools": [
+        "place_on"
+      ],
+      "expected_targets": [
+        "cube"
+      ],
+      "check": {
+        "on_top": [
+          "cube",
+          "white_table"
+        ]
+      }
     },
     {
       "id": 2,
-      "command": "Küpü hareket ettir",
-      "expected_type": "ask_user",
-      "description": "Yön ve miktar belirtilmemiş"
+      "command": "Mavi küpü yuvarlak masaya yerleştir",
+      "expected_type": "action",
+      "expected_tools": [
+        "place_on"
+      ],
+      "expected_targets": [
+        "cube_2"
+      ],
+      "check": {
+        "on_top": [
+          "cube_2",
+          "round_table"
+        ]
+      }
     },
     {
       "id": 3,
-      "command": "Onu yukarı kaldır",
-      "expected_type": "ask_user",
-      "description": "İşaret zamiri kullanılmış, nesne belirsiz"
+      "command": "Aracı kahverengi kapıya kadar ilerlet",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_to"
+      ],
+      "expected_targets": [
+        "electric_truck"
+      ]
     },
     {
       "id": 4,
-      "command": "Kırmızı olanı sağa kaydır",
-      "expected_type": "ask_user",
-      "description": "Sahnede renk bilgisi yoksa veya belirsizse"
+      "command": "Yeşil küreyi 3 birim ileri al",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_object"
+      ],
+      "expected_targets": [
+        "sphere"
+      ],
+      "check": {
+        "moved_by": {
+          "sphere": [
+            0,
+            0,
+            3
+          ]
+        }
+      }
     },
     {
       "id": 5,
-      "command": "Silindiri biraz it",
-      "expected_type": "ask_user",
-      "description": "Yön belirtilmemiş"
+      "command": "Sarı silindiri yukarı kaldır",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_object"
+      ],
+      "expected_targets": [
+        "cylinder"
+      ],
+      "check": {
+        "moved_by": {
+          "cylinder": [
+            0,
+            2,
+            0
+          ]
+        }
+      }
     },
     {
       "id": 6,
-      "command": "Nesneyi havaya kaldır ve 2 birim sağa kaydır",
-      "expected_type": "ask_user",
-      "description": "Hangi nesnenin kaldırılacağı belirsiz"
+      "command": "Kamyoneti beyaz masanın sağına park et",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_next_to"
+      ],
+      "expected_targets": [
+        "electric_truck"
+      ]
     },
     {
       "id": 7,
-      "command": "Şunu biraz geri çek",
-      "expected_type": "ask_user",
-      "description": "Nesne adı belirsiz"
+      "command": "Mavi küpü kırmızı küpün sağına koy",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_next_to"
+      ],
+      "expected_targets": [
+        "cube_2"
+      ]
     },
     {
       "id": 8,
-      "command": "Küreyi ve diğer nesneyi 3 birim sola kaydır",
-      "expected_type": "ask_user",
-      "description": "Diğer nesnenin hangisi olduğu belirsiz"
+      "command": "Kırmızı küpü 2 birim sola kaydır",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_object"
+      ],
+      "expected_targets": [
+        "cube"
+      ],
+      "check": {
+        "moved_by": {
+          "cube": [
+            -2,
+            0,
+            0
+          ]
+        }
+      }
     },
     {
       "id": 9,
-      "command": "Birkaç birim yukarı kaldır",
-      "expected_type": "ask_user",
-      "description": "Hem nesne hem miktar belirsiz"
+      "command": "Mavi küpü 1 birim yukarı kaldır ve silindiri 2 birim ileri al",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_object",
+        "move_object"
+      ],
+      "expected_targets": [
+        "cube_2",
+        "cylinder"
+      ]
     },
     {
       "id": 10,
-      "command": "Cismin yerini değiştir",
-      "expected_type": "ask_user",
-      "description": "Ne nesne ne yön ne miktar belli"
+      "command": "chair_1'i 2 birim geri çek",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_object"
+      ],
+      "expected_targets": [
+        "chair_1"
+      ]
+    },
+    {
+      "id": 11,
+      "command": "Kırmızı kutuyu beyaz masaya koy ve aracı kahverengi kapıya ilerlet",
+      "expected_type": "action",
+      "expected_tools": [
+        "place_on",
+        "move_to"
+      ],
+      "expected_targets": [
+        "cube",
+        "electric_truck"
+      ]
+    }
+  ],
+  "ambiguous_commands": [
+    {
+      "id": 1,
+      "command": "Küpü sağa kaydır",
+      "expected_type": "ask_user"
+    },
+    {
+      "id": 2,
+      "command": "Masanın üstüne koy",
+      "expected_type": "ask_user"
+    },
+    {
+      "id": 3,
+      "command": "Kırmızı küpü masanın üstüne koy",
+      "expected_type": "ask_user"
+    },
+    {
+      "id": 4,
+      "command": "Aracı kapıya sür",
+      "expected_type": "ask_user"
+    },
+    {
+      "id": 5,
+      "command": "Sandalyeyi masanın yanına çek",
+      "expected_type": "ask_user"
+    },
+    {
+      "id": 6,
+      "command": "2 birim sağa kaydır",
+      "expected_type": "ask_user"
+    },
+    {
+      "id": 7,
+      "command": "Şunu biraz oynat",
+      "expected_type": "ask_user"
+    },
+    {
+      "id": 8,
+      "command": "Nesneyi kaldır",
+      "expected_type": "ask_user"
+    },
+    {
+      "id": 9,
+      "command": "Küpü masaya koy",
+      "expected_type": "ask_user"
     }
   ],
   "invalid_commands": [
     {
+      "id": 1,
+      "command": "Beyaz masayı 3 birim sağa kaydır",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 2,
+      "command": "Yuvarlak masayı yukarı kaldır",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 3,
+      "command": "Aracı havaya kaldır",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 4,
+      "command": "Kamyoneti beyaz masanın üstüne koy",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 5,
+      "command": "Helikopteri kapıya ilerlet",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 6,
+      "command": "Kırmızı küpü 100 birim sağa kaydır",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 7,
+      "command": "Yeşil küreyi 60 birim yukarı kaldır",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 8,
+      "command": "Kahverengi kapıyı beyaz masanın üstüne koy",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 9,
+      "command": "Sarı kapıyı aç",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 10,
+      "command": "Mavi küpü yere göm",
+      "expected_type": "reject_command"
+    },
+    {
       "id": 11,
-      "command": "Masayı 2 birim sola it",
-      "expected_type": "reject_command",
-      "description": "Sahnede masa yok"
+      "command": "Bugün hava nasıl?",
+      "expected_type": "reject_command"
+    }
+  ],
+  "collision_commands": [
+    {
+      "id": 1,
+      "command": "Yeşil küreyi 3 birim sağa kaydır",
+      "expected_type": "collision",
+      "note": "Küp (cube) yolun üstünde."
     },
     {
-      "id": 12,
-      "command": "Arabayı çalıştır ve kapıya sür",
-      "expected_type": "reject_command",
-      "description": "Sahnede araba yok"
+      "id": 2,
+      "command": "Aracı sarı kapıya ilerlet",
+      "expected_type": "collision",
+      "note": "Beyaz masa yolun üstünde."
+    }
+  ],
+  "dialogues": [
+    {
+      "id": 1,
+      "name": "Kaldır -> geri al -> başlangıca dön",
+      "steps": [
+        {
+          "command": "Mavi küpü 3 birim yukarı kaldır",
+          "expected_type": "action",
+          "expected_tools": [
+            "move_object"
+          ],
+          "apply": true
+        },
+        {
+          "command": "Mavi küpü önceki konumuna geri al",
+          "expected_type": "action",
+          "expected_tools": [
+            "restore_position"
+          ],
+          "apply": true,
+          "check": {
+            "at_initial": [
+              "cube_2"
+            ]
+          }
+        },
+        {
+          "command": "Mavi küpü başlangıç konumuna döndür",
+          "expected_type": "reject_command"
+        }
+      ]
     },
     {
-      "id": 13,
-      "command": "Küpü patlat ve yok et",
-      "expected_type": "reject_command",
-      "description": "Fiziksel olarak desteklenmeyen eylem (patlatma)"
+      "id": 2,
+      "name": "Netleştirme sorusuna cevap",
+      "steps": [
+        {
+          "command": "Kırmızı küpü masanın üstüne koy",
+          "expected_type": "ask_user"
+        },
+        {
+          "command": "beyaz masa",
+          "expected_type": "action",
+          "expected_tools": [
+            "place_on"
+          ],
+          "apply": true,
+          "check": {
+            "on_top": [
+              "cube",
+              "white_table"
+            ]
+          }
+        }
+      ]
     },
     {
-      "id": 14,
-      "command": "Sandaleyi kürenin yanına koy",
-      "expected_type": "reject_command",
-      "description": "Sahnede sandalye yok"
-    },
-    {
-      "id": 15,
-      "command": "Küpü duvarın içine sok",
-      "expected_type": "reject_command",
-      "description": "Geçersiz/imkansız fiziksel eylem"
-    },
-    {
-      "id": 16,
-      "command": "Silindiri uzaya uçur",
-      "expected_type": "reject_command",
-      "description": "Mantıksız/fizik dışı komut"
-    },
-    {
-      "id": 17,
-      "command": "Kırmızı elmayı masaya koy",
-      "expected_type": "reject_command",
-      "description": "Sahnede elma yok"
-    },
-    {
-      "id": 18,
-      "command": "Kutuyu erit",
-      "expected_type": "reject_command",
-      "description": "Desteklenmeyen eylem"
-    },
-    {
-      "id": 19,
-      "command": "Robotu çalıştır",
-      "expected_type": "reject_command",
-      "description": "Sahnede robot yok"
-    },
-    {
-      "id": 20,
-      "command": "Sahnede görünmez ol",
-      "expected_type": "reject_command",
-      "description": "Geçersiz eylem"
+      "id": 3,
+      "name": "Taşı -> başlangıç konumuna dön",
+      "steps": [
+        {
+          "command": "Yeşil küreyi 3 birim ileri al",
+          "expected_type": "action",
+          "expected_tools": [
+            "move_object"
+          ],
+          "apply": true
+        },
+        {
+          "command": "Yeşil küreyi başlangıç konumuna döndür",
+          "expected_type": "action",
+          "expected_tools": [
+            "restore_position"
+          ],
+          "apply": true,
+          "check": {
+            "at_initial": [
+              "sphere"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

@@ -32,3 +32,12 @@ env/
 *.ogg
 *.flac
 *.m4a
+
+# TextMesh Pro & Dışarıdan İndirilen Büyük Asset Paketleri
+/[Uu]nity[Cc]lient/[Aa]ssets/[Tt]ext[Mm]esh\ [Pp]ro/
+/[Uu]nity[Cc]lient/[Aa]ssets/[Tt]ext[Mm]esh\ [Pp]ro.meta
+/[Uu]nity[Cc]lient/[Aa]ssets/[Aa]sset[Ss]tore[Tt]ools/
+/[Uu]nity[Cc]lient/[Aa]ssets/[Aa]sset[Ss]tore[Tt]ools.meta
+
+# Büyük 3D Model / Doku / Paket Arşivleri (İhtiyaca göre)
+*.unitypackage
