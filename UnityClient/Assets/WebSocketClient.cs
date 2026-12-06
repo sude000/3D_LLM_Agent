@@ -15,6 +15,7 @@ public class SingleCommand
     public string action;
     public string target;
     public float[] pos;
+    public int group;   // 0: tek baþýna; ayný (sýfýrdan farklý) deðerli ardýþýk adýmlar EÞZAMANLI oynatýlýr
 }
 
 [Serializable]
@@ -54,6 +55,23 @@ public class ActionResultData
     public string message = "";
 }
 
+/// <summary>Python'a "komutu aldým, tahmini süre X sn" bildirimi (Python bekleme süresini buna göre ayarlar).</summary>
+[Serializable]
+public class ActionAckData
+{
+    public string type = "action_ack";
+    public int total;
+    public float estimated_seconds;
+}
+
+/// <summary>Otomatik renk tespitini nesne bazýnda ezmek için (ör. dokulu prefab'lar).</summary>
+[Serializable]
+public class ColorOverride
+{
+    public string objectName;   // örn. round_table
+    public string color;        // örn. kahverengi
+}
+
 /// <summary>
 /// Python ajaný ile WebSocket üzerinden haberleþir:
 ///   - Baðlanýnca ve her eylem paketinden sonra sahne durumunu (scene_state) gönderir.
@@ -75,7 +93,13 @@ public class WebSocketClient : MonoBehaviour
     [Min(0.1f)] public float moveSpeed = 8f;            // birim / saniye
     [Min(0.05f)] public float minStepDuration = 0.15f;  // sn
     [Min(0.1f)] public float maxStepDuration = 1.2f;    // sn
+    [Tooltip("Bir paketin toplam animasyon süresi bu deðeri aþarsa adýmlar orantýlý hýzlandýrýlýr.")]
+    [Min(1f)] public float maxTotalDuration = 8f;       // sn
     [Min(0f)] public float pauseBetweenSteps = 0.05f;   // sn
+
+    [Header("Renk Tespiti")]
+    [Tooltip("Otomatik tespit yanlýþsa nesne adýna göre rengi elle belirleyin (ör. round_table -> kahverengi).")]
+    public List<ColorOverride> colorOverrides = new List<ColorOverride>();
 
     private WebSocket websocket;
     private bool isQuitting;
@@ -91,6 +115,12 @@ public class WebSocketClient : MonoBehaviour
     // ------------------------------------------------------------------
     // YAÞAM DÖNGÜSÜ
     // ------------------------------------------------------------------
+    private void Awake()
+    {
+        // Editör/uygulama odak dýþýndayken (tarayýcýdaki Gradio panelini kullanýrken) Unity durmasýn
+        Application.runInBackground = true;
+    }
+
     private void Start()
     {
         BuildLookup();
@@ -233,36 +263,48 @@ public class WebSocketClient : MonoBehaviour
             result.total = data.actions.Count;
             var errors = new List<string>();
 
-            for (int i = 0; i < data.actions.Count; i++)
+            // Toplam süreyi tahmin et, gerekirse hýzlandýr ve Python'a bildir
+            float durationScale = 1f;
+            float estimated = EstimateTotalDuration(data.actions);
+            if (estimated > maxTotalDuration)
             {
-                SingleCommand cmd = data.actions[i];
+                durationScale = maxTotalDuration / estimated;
+                estimated = maxTotalDuration;
+            }
+            _ = SendTextSafe(JsonUtility.ToJson(new ActionAckData { total = data.actions.Count, estimated_seconds = estimated }));
 
-                if (cmd == null || cmd.action != "move")
+            int i = 0;
+            while (i < data.actions.Count)
+            {
+                // Ayný (sýfýrdan farklý) gruptaki ardýþýk adýmlarý topla: taþýyýcý + üstündeki nesneler tek parça gider
+                int g = data.actions[i] != null ? data.actions[i].group : 0;
+                int end = i + 1;
+                if (g != 0)
+                    while (end < data.actions.Count && data.actions[end] != null && data.actions[end].group == g) end++;
+
+                var batch = new List<KeyValuePair<GameObject, Vector3>>();
+                for (int k = i; k < end; k++)
+                    if (TryResolveStep(data.actions[k], k, errors, out GameObject obj, out Vector3 offset))
+                        batch.Add(new KeyValuePair<GameObject, Vector3>(obj, offset));
+
+                if (batch.Count == 1)
                 {
-                    errors.Add($"adým {i + 1}: desteklenmeyen eylem");
-                    continue;
+                    yield return MoveRoutine(batch[0].Key, batch[0].Value, durationScale);
                 }
-                GameObject obj = null;
-                if (string.IsNullOrEmpty(cmd.target) ||
-                    !lookup.TryGetValue(cmd.target.ToLowerInvariant(), out obj) || obj == null)
+                else if (batch.Count > 1)
                 {
-                    errors.Add($"adým {i + 1}: '{cmd.target}' nesnesi bulunamadý");
-                    continue;
-                }
-                if (cmd.pos == null || cmd.pos.Length != 3 ||
-                    float.IsNaN(cmd.pos[0]) || float.IsNaN(cmd.pos[1]) || float.IsNaN(cmd.pos[2]) ||
-                    float.IsInfinity(cmd.pos[0]) || float.IsInfinity(cmd.pos[1]) || float.IsInfinity(cmd.pos[2]))
-                {
-                    errors.Add($"adým {i + 1}: pos geçersiz");
-                    continue;
+                    int running = batch.Count;
+                    foreach (var kv in batch)
+                        StartCoroutine(RunAndSignal(MoveRoutine(kv.Key, kv.Value, durationScale), () => running--));
+                    yield return new WaitUntil(() => running <= 0);
                 }
 
-                Vector3 offset = new Vector3(cmd.pos[0], cmd.pos[1], cmd.pos[2]);
-                yield return MoveRoutine(obj, offset);
-                result.executed++;
-                Debug.Log($"[Unity] Adým {i + 1}/{data.actions.Count}: {obj.name} {offset} kaydýrýldý. Yeni konum: {obj.transform.position}");
+                foreach (var kv in batch)
+                    Debug.Log($"[Unity] Adým {i + 1}/{data.actions.Count}: {kv.Key.name} {kv.Value} kaydýrýldý. Yeni konum: {kv.Key.transform.position}");
+                result.executed += batch.Count;
+                i = end;
 
-                if (i < data.actions.Count - 1 && pauseBetweenSteps > 0f)
+                if (i < data.actions.Count && pauseBetweenSteps > 0f)
                     yield return new WaitForSeconds(pauseBetweenSteps);
             }
 
@@ -284,7 +326,57 @@ public class WebSocketClient : MonoBehaviour
         isExecuting = false;
     }
 
-    private IEnumerator MoveRoutine(GameObject obj, Vector3 offset)
+    private bool TryResolveStep(SingleCommand cmd, int index, List<string> errors, out GameObject obj, out Vector3 offset)
+    {
+        obj = null;
+        offset = Vector3.zero;
+        if (cmd == null || cmd.action != "move")
+        {
+            errors.Add($"adým {index + 1}: desteklenmeyen eylem");
+            return false;
+        }
+        if (string.IsNullOrEmpty(cmd.target) ||
+            !lookup.TryGetValue(cmd.target.ToLowerInvariant(), out obj) || obj == null)
+        {
+            errors.Add($"adým {index + 1}: '{cmd.target}' nesnesi bulunamadý");
+            return false;
+        }
+        if (cmd.pos == null || cmd.pos.Length != 3 ||
+            float.IsNaN(cmd.pos[0]) || float.IsNaN(cmd.pos[1]) || float.IsNaN(cmd.pos[2]) ||
+            float.IsInfinity(cmd.pos[0]) || float.IsInfinity(cmd.pos[1]) || float.IsInfinity(cmd.pos[2]))
+        {
+            errors.Add($"adým {index + 1}: pos geçersiz");
+            return false;
+        }
+        offset = new Vector3(cmd.pos[0], cmd.pos[1], cmd.pos[2]);
+        return true;
+    }
+
+    private IEnumerator RunAndSignal(IEnumerator routine, Action done)
+    {
+        yield return StartCoroutine(routine);
+        done();
+    }
+
+    private float StepDuration(float distance) =>
+        Mathf.Clamp(distance / moveSpeed, minStepDuration, maxStepDuration);
+
+    private float EstimateTotalDuration(List<SingleCommand> actions)
+    {
+        float total = 0f;
+        int prevGroup = 0;
+        foreach (SingleCommand c in actions)
+        {
+            if (c == null || c.pos == null || c.pos.Length != 3) continue;
+            // Eþzamanlý grubun yalnýzca ilk adýmý süreye eklenir (grup üyeleri ayný ötelemeyi birlikte yapar)
+            if (c.group != 0 && c.group == prevGroup) continue;
+            prevGroup = c.group;
+            total += StepDuration(new Vector3(c.pos[0], c.pos[1], c.pos[2]).magnitude) + pauseBetweenSteps;
+        }
+        return total;
+    }
+
+    private IEnumerator MoveRoutine(GameObject obj, Vector3 offset, float durationScale = 1f)
     {
         // Fizik motoru animasyonla çakýþmasýn: hareket süresince kinematik yap
         Rigidbody rb = obj.GetComponent<Rigidbody>();
@@ -304,7 +396,7 @@ public class WebSocketClient : MonoBehaviour
         }
         else
         {
-            float duration = Mathf.Clamp(offset.magnitude / moveSpeed, minStepDuration, maxStepDuration);
+            float duration = Mathf.Max(StepDuration(offset.magnitude) * durationScale, 0.03f);
             float t = 0f;
             while (t < 1f)
             {
@@ -416,8 +508,60 @@ public class WebSocketClient : MonoBehaviour
         return null;
     }
 
+    private readonly Dictionary<Material, Color?> textureColorCache = new Dictionary<Material, Color?>();
+
+    /// <summary>Malzemenin ana dokusunun ortalama rengi (okunabilir olmasý gerekmez; RenderTexture ile örneklenir).</summary>
+    private Color? AverageTextureColor(Material mat)
+    {
+        if (textureColorCache.TryGetValue(mat, out Color? cached)) return cached;
+
+        Texture tex = null;
+        if (mat.HasProperty("_BaseMap")) tex = mat.GetTexture("_BaseMap");
+        if (tex == null && mat.HasProperty("_MainTex")) tex = mat.GetTexture("_MainTex");
+        if (tex == null) { textureColorCache[mat] = null; return null; }
+
+        const int N = 16;
+        RenderTexture rt = RenderTexture.GetTemporary(N, N, 0, RenderTextureFormat.ARGB32);
+        Color? result = null;
+        RenderTexture prev = RenderTexture.active;
+        try
+        {
+            Graphics.Blit(tex, rt);
+            RenderTexture.active = rt;
+            var tmp = new Texture2D(N, N, TextureFormat.RGBA32, false);
+            tmp.ReadPixels(new Rect(0, 0, N, N), 0, 0);
+            Color[] px = tmp.GetPixels();
+            Destroy(tmp);
+
+            Color sum = Color.black; int count = 0;
+            foreach (Color c in px)
+            {
+                if (c.a < 0.5f) continue;
+                sum += c; count++;
+            }
+            if (count > 0) result = sum / count;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning("[Unity] Doku rengi okunamadý: " + ex.Message);
+        }
+        finally
+        {
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+        }
+
+        textureColorCache[mat] = result;
+        return result;
+    }
+
     private string DetectObjectColor(GameObject obj)
     {
+        foreach (ColorOverride o in colorOverrides)
+            if (o != null && !string.IsNullOrEmpty(o.objectName) &&
+                string.Equals(o.objectName, obj.name, StringComparison.OrdinalIgnoreCase))
+                return o.color;
+
         string byName = ColorFromWords(obj.name);
         if (byName != null) return byName;
 
@@ -436,11 +580,18 @@ public class WebSocketClient : MonoBehaviour
         Material mat = main.sharedMaterial;
         if (mat == null) return "bilinmiyor";
 
-        if (mat.HasProperty("_BaseColor")) return ClassifyColor(mat.GetColor("_BaseColor"));
-        if (mat.HasProperty("_Color")) return ClassifyColor(mat.GetColor("_Color"));
+        // Dokulu malzemede _BaseColor çoðunlukla beyazdýr; gerçek rengi doku ortalamasýndan al
+        Color tint = Color.white;
+        if (mat.HasProperty("_BaseColor")) tint = mat.GetColor("_BaseColor");
+        else if (mat.HasProperty("_Color")) tint = mat.GetColor("_Color");
+        else
+        {
+            string byMatName = ColorFromWords(mat.name);
+            return byMatName ?? "renkli";
+        }
 
-        string byMat = ColorFromWords(mat.name);
-        return byMat ?? "renkli";
+        Color? texAvg = AverageTextureColor(mat);
+        return ClassifyColor(texAvg.HasValue ? texAvg.Value * tint : tint);
     }
 
     private string ClassifyColor(Color c)

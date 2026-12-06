@@ -24,24 +24,29 @@ except ImportError:  # websockets < 14
 from output_guard import (
     API_ERROR_MESSAGE,
     FALLBACK_MESSAGE,
+    FLOOR_Y,
+    MAX_SINGLE_STEP_OFFSET,
+    WORKSPACE_BOUNDS,
     build_system_instruction,
     generate_validated_response,
     history_turns,
 )
-from scene_engine import SpatialMemory, apply_actions_to_scene, check_action_collisions
-from stt_adapter import WHISPER_AVAILABLE, normalize_turkish_text, transcribe_audio
+from scene_engine import SpatialMemory, apply_actions_to_scene, check_action_collisions, plan_safe_actions, scene_warnings
+import stt_adapter  # WHISPER_AVAILABLE çalışma anında değişebilir: değeri kopyalamak yerine modülden okunur
+from stt_adapter import normalize_turkish_text, transcribe_audio
 
 # ---------------------------------------------------------
 # KONFİGÜRASYON
 # ---------------------------------------------------------
 # API anahtarını KODA YAZMAYIN (repo herkese açık). Ortam değişkeni kullanın.
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "BURAYA_GEMİNİ_API_KEY_GİRİN").strip()
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "BURAYA_GEMINI_API_KEY").strip()
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
 HOST = "localhost"
 PORT = 8080
-UNITY_SYNC_TIMEOUT = 10.0  # Unity hareketi bitirip yeni sahne durumunu gönderene kadar beklenecek azami süre (sn)
+UNITY_ACK_TIMEOUT = 5.0        # Unity'nin "komutu aldım" (action_ack) cevabı için bekleme (sn)
+UNITY_DEFAULT_ESTIMATE = 15.0  # ack gelmezse varsayılan hareket süresi tahmini (sn)
 MOCK_SCENE_PATH = "mock_scene.json"
 LIVE_SNAPSHOT_PATH = "live_scene_snapshot.json"
 
@@ -57,7 +62,18 @@ PENDING_DECISION = None               # Bekleyen onay paketi ("mock" veya "colli
 
 PIPELINE_LOCK = threading.RLock()     # Gradio işleyicileri ayrı thread'lerde çalışabilir
 SCENE_SYNC = threading.Event()        # Unity yeni scene_state gönderdiğinde set edilir
+ACK_EVENT = threading.Event()         # Unity action_ack gönderdiğinde set edilir
+LAST_ACK: dict | None = None
 LAST_UNITY_RESULT: dict | None = None  # Unity'nin son action_result geri bildirimi
+SCENE_WARNINGS: list[str] = []         # sahne kurulum uyarıları (ör. zemine gömülü nesneler)
+
+
+def refresh_scene_warnings(objects: list) -> None:
+    """Sahne ilk yüklendiğinde fiziksel tutarsızlıkları (zemine gömülü primitifler vb.) tespit eder."""
+    global SCENE_WARNINGS
+    SCENE_WARNINGS = scene_warnings(objects, FLOOR_Y)
+    for w in SCENE_WARNINGS:
+        print(f"[Sahne Uyarısı] {w}")
 
 
 def is_unity_connected() -> bool:
@@ -65,17 +81,18 @@ def is_unity_connected() -> bool:
 
 
 def get_status_markdown() -> str:
-    stt_badge = "🟢 **Whisper STT Aktif**" if WHISPER_AVAILABLE else "🟡 **Whisper Devre Dışı (Yalnızca Yazılı)**"
+    stt_badge = "🟢 **Whisper STT Aktif**" if stt_adapter.WHISPER_AVAILABLE else "🟡 **Whisper Devre Dışı (Yalnızca Yazılı)**"
     unity_badge = (
         "🟢 **Unity Bağlı (Canlı Sahne Aktif)**"
         if is_unity_connected()
         else "🔴 **Unity Bağlı Değil (Play Modu Kapalı / Mock Beklemede)**"
     )
     key_badge = "🟢 **API Anahtarı Tanımlı**" if client else "🔴 **GEMINI_API_KEY Tanımsız**"
+    warn = ("\n\n⚠️ **Sahne uyarısı:** " + " · ".join(SCENE_WARNINGS)) if SCENE_WARNINGS else ""
     return (
         "# 🤖 3B Sanal Ortam Yapay Zekâ Ajanı (Function Calling & Bounds)\n"
         f"**Ses:** {stt_badge}  |  **Simülasyon:** {unity_badge}  |  **LLM:** {key_badge} (`{GEMINI_MODEL}`)  |  "
-        f"**Port:** `ws://{HOST}:{PORT}`"
+        f"**Port:** `ws://{HOST}:{PORT}`" + warn
     )
 
 
@@ -86,6 +103,7 @@ def load_mock_scene():
         with open(MOCK_SCENE_PATH, "r", encoding="utf-8") as f:
             CURRENT_SCENE_STATE = json.load(f)
         MEMORY.reset(CURRENT_SCENE_STATE.get("objects", []))
+        refresh_scene_warnings(CURRENT_SCENE_STATE.get("objects", []))
         print(f"[Mock Engine] {MOCK_SCENE_PATH} yüklendi ({len(CURRENT_SCENE_STATE.get('objects', []))} nesne).")
     else:
         print(f"[Mock Engine] UYARI: {MOCK_SCENE_PATH} bulunamadı; Unity bağlanana kadar sahne boş.")
@@ -140,7 +158,7 @@ def ask_gemini(user_prompt: str) -> dict:
         max_retries=2,
     )
 
-    if result.get("type") in ("action", "ask_user", "reject_command"):
+    if result.get("type") in ("action", "ask_user", "reject_command", "info"):
         CHAT_HISTORY.extend(history_turns(user_prompt, result))
         CHAT_HISTORY = CHAT_HISTORY[-8:]
     return result
@@ -150,7 +168,7 @@ def ask_gemini(user_prompt: str) -> dict:
 # WEBSOCKET SUNUCUSU (UNITY)
 # ---------------------------------------------------------
 async def ws_handler(websocket):
-    global ACTIVE_WEBSOCKET, CURRENT_SCENE_STATE, LAST_UNITY_RESULT
+    global ACTIVE_WEBSOCKET, CURRENT_SCENE_STATE, LAST_UNITY_RESULT, LAST_ACK
     ACTIVE_WEBSOCKET = websocket
     first_state_received = False
     print(f"[WebSocket] Unity istemcisi bağlandı: {websocket.remote_address}")
@@ -168,6 +186,7 @@ async def ws_handler(websocket):
                 CURRENT_SCENE_STATE = data
                 if not first_state_received:
                     MEMORY.reset(data.get("objects", []))  # yeni Play oturumu: başlangıç konumları + boş geçmiş
+                    refresh_scene_warnings(data.get("objects", []))
                     first_state_received = True
                     try:  # Gerçek sahneden mock_scene.json üretmek için anlık görüntü
                         with open(LIVE_SNAPSHOT_PATH, "w", encoding="utf-8") as f:
@@ -176,6 +195,9 @@ async def ws_handler(websocket):
                         pass
                 print(f"[WebSocket] Canlı sahne durumu güncellendi: {len(data.get('objects', []))} nesne.")
                 SCENE_SYNC.set()
+            elif mtype == "action_ack":
+                LAST_ACK = data
+                ACK_EVENT.set()
             elif mtype == "action_result":
                 LAST_UNITY_RESULT = data
                 print(f"[WebSocket] Unity eylem sonucu: {data}")
@@ -206,7 +228,9 @@ def start_ws_server_in_thread():
 def send_actions_to_unity(actions: list) -> tuple[bool, str]:
     if not is_unity_connected():
         return False, "Unity bağlı değil."
-    clean = [{"action": a["action"], "target": a["target"], "pos": a["pos"]} for a in actions]
+    # Unity'ye yalnızca yürütme alanları gider; 'group' aynı gruptaki adımların eşzamanlı oynatılması içindir
+    clean = [{"action": a["action"], "target": a["target"], "pos": a["pos"], "group": int(a.get("group", 0) or 0)}
+             for a in actions]
     payload = json.dumps({"type": "action", "actions": clean}, ensure_ascii=False)
     try:
         future = asyncio.run_coroutine_threadsafe(ACTIVE_WEBSOCKET.send(payload), WS_LOOP)
@@ -224,7 +248,7 @@ def dispatch_actions(actions: list, source_label: str, tool_calls: list[str] | N
     Eylemleri Unity'ye (veya mock sahneye) uygular. Konum geçmişi YALNIZCA başarılı uygulamadan sonra güncellenir.
     Unity modunda hareketin bitip yeni sahne durumunun gelmesi beklenir; böylece sonraki komut güncel konumları görür.
     """
-    global LAST_UNITY_RESULT
+    global LAST_UNITY_RESULT, LAST_ACK
     scene_objs = CURRENT_SCENE_STATE.get("objects", [])
     snapshot = MEMORY.snapshot(actions, scene_objs)  # hareketten ÖNCEKİ konumlar
     undo_targets = {str(a["target"]).lower() for a in actions if a.get("undo")}
@@ -232,12 +256,18 @@ def dispatch_actions(actions: list, source_label: str, tool_calls: list[str] | N
     sync_note = ""
     if is_unity_connected() and not force_mock:
         SCENE_SYNC.clear()
+        ACK_EVENT.clear()
         LAST_UNITY_RESULT = None
+        LAST_ACK = None
         ok, status_text = send_actions_to_unity(actions)
         if not ok:
             return f"❌ **Eylem Uygulanamadı ({source_label}):** {status_text}"
 
-        synced = SCENE_SYNC.wait(timeout=UNITY_SYNC_TIMEOUT)
+        # Unity hareketi animasyonla uyguladığı için bekleme süresi, Unity'nin bildirdiği tahmine göre ayarlanır
+        estimate = UNITY_DEFAULT_ESTIMATE
+        if ACK_EVENT.wait(timeout=UNITY_ACK_TIMEOUT) and LAST_ACK:
+            estimate = float(LAST_ACK.get("estimated_seconds", UNITY_DEFAULT_ESTIMATE))
+        synced = SCENE_SYNC.wait(timeout=estimate * 1.5 + 5.0)
         res = LAST_UNITY_RESULT
         if res is not None and not res.get("ok", True):
             return (
@@ -284,6 +314,9 @@ def execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tu
     if res_type == "ask_user":
         return f"🤔 **Netleştirme Sorusu:** {parsed.get('question', 'Lütfen hangi nesneyi kastettiğinizi netleştirin.')}", False, YES_DEFAULT, NO_DEFAULT
 
+    if res_type == "info":
+        return f"ℹ️ **Durum:** {parsed.get('message', '')}", False, YES_DEFAULT, NO_DEFAULT
+
     if res_type == "reject_command":
         return f"🚫 **Komut Reddedildi:** {parsed.get('reason', 'Bu komut mevcut sahne koşullarında uygulanamaz.')}", False, YES_DEFAULT, NO_DEFAULT
 
@@ -291,10 +324,51 @@ def execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tu
         return f"🛡️ **Güvenlik Kalkanı (Fallback):** {FALLBACK_MESSAGE}", False, YES_DEFAULT, NO_DEFAULT
 
     actions = parsed.get("actions", [])
+    skipped = parsed.get("skipped") or []
+
+    # KISMİ UYGULAMA: bazı komutlar uygulanamıyor, diğerleri uygulanabilir -> kullanıcıdan onay iste
+    if skipped:
+        PENDING_DECISION = {
+            "kind": "partial",
+            "all_actions": actions,
+            "safe_actions": actions,
+            "tool_calls": tool_calls,
+            "source_label": raw_source_label,
+        }
+        preview = [
+            f"• **{a.get('target')}** → `{a.get('pos')}`" + (f" *({a['step_label']})*" if a.get("step_label") else "")
+            for a in actions
+        ]
+        msg = (
+            "⚠️ **Komutun bir kısmı uygulanamıyor:**\n"
+            + "\n".join(f"- {x}" for x in skipped)
+            + "\n\n**Uygulanabilir kısım:**\n"
+            + "\n".join(preview)
+            + "\n\n**Mümkün olanla devam edelim mi?**\n"
+            "*(Seçim yapılana kadar yeni komut girişi kilitlenmiştir.)*"
+        )
+        return msg, True, "✅ Mümkün olanla devam et", "❌ İptal et"
+
+    return process_actions(actions, tool_calls, raw_source_label)
+
+
+def process_actions(actions: list, tool_calls: list, source_label: str) -> tuple[str, bool, str, str]:
+    """
+    Eylem planını çarpışma + alternatif rota açısından işler ve uygular (veya onay ister).
+    Dönüş: (mesaj, onay_bekleniyor_mu, evet_etiketi, hayır_etiketi)
+    """
+    global PENDING_DECISION
     scene_objs = CURRENT_SCENE_STATE.get("objects", [])
 
-    # 1. ÇARPIŞMA KONTROLÜ (gerçek boyutlu Swept AABB)
-    col = check_action_collisions(actions, scene_objs)
+    # 1. ÇARPIŞMA KONTROLÜ + ALTERNATİF ROTA (dolanma / üstten aşırma)
+    plan = plan_safe_actions(
+        actions, scene_objs, MEMORY.initial,
+        bounds=WORKSPACE_BOUNDS, floor_y=FLOOR_Y, max_step=MAX_SINGLE_STEP_OFFSET,
+    )
+    actions = plan["actions"]
+    col = plan["report"]
+    note_text = ("\n".join(plan["notes"]) + "\n\n") if plan["notes"] else ""
+
     if col["has_collision"]:
         obj_info = col["obj_info"]
         safe_actions = col["safe_actions"]
@@ -302,11 +376,20 @@ def execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tu
             f"• {_format_obj_label(src, obj_info)} ile {_format_obj_label(dst, obj_info)} `{pos}` noktasında çarpışıyor."
             for src, dst, pos in col["collisions"]
         ]
+        failed_lines = ""
+        if plan["failed"]:
+            failed_lines = (
+                "\n🧭 *Alternatif rota (dolanma / üstten aşırma) denendi ancak güvenli yol bulunamadı: "
+                + ", ".join(f"`{t}`" for t in plan["failed"])
+                + " (hedef konum dolu veya her yön kapalı olabilir).*"
+            )
 
         if not safe_actions:
             msg = (
-                "🚨 **Çarpışma Riski: İşlem Güvenlik Nedeniyle Engellendi!**\n"
+                note_text
+                + "🚨 **Çarpışma Riski: İşlem Güvenlik Nedeniyle Engellendi!**\n"
                 + "\n".join(conflict_lines)
+                + failed_lines
                 + "\n\n*Güvenli bir alternatif hareket bulunamadığı için hiçbir nesne oynatılmadı.*"
             )
             return msg, False, YES_DEFAULT, NO_DEFAULT
@@ -318,12 +401,14 @@ def execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tu
             "all_actions": actions,
             "safe_actions": safe_actions,
             "tool_calls": tool_calls,
-            "source_label": raw_source_label,
+            "source_label": source_label,
             "unity_at_plan": is_unity_connected(),
         }
         warn = (
-            "🚨 **Çarpışma Riski Tespit Edildi!**\n"
+            note_text
+            + "🚨 **Çarpışma Riski Tespit Edildi!**\n"
             + "\n".join(conflict_lines)
+            + failed_lines
             + f"\n\n**Yalnızca {safe_labels} nesnesini hareket ettirelim mi, yoksa işlemi iptal mi edelim?**\n"
             "*(Seçim yapılana kadar yeni komut girişi kilitlenmiştir.)*"
         )
@@ -331,7 +416,7 @@ def execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tu
 
     # 2. ÇARPIŞMA YOK + UNITY BAĞLI -> DOĞRUDAN UYGULA
     if is_unity_connected():
-        return dispatch_actions(actions, raw_source_label, tool_calls=tool_calls), False, YES_DEFAULT, NO_DEFAULT
+        return note_text + dispatch_actions(actions, source_label, tool_calls=tool_calls), False, YES_DEFAULT, NO_DEFAULT
 
     # 3. ÇARPIŞMA YOK + UNITY BAĞLI DEĞİL -> MOCK ONAYI
     PENDING_DECISION = {
@@ -339,7 +424,7 @@ def execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tu
         "all_actions": actions,
         "safe_actions": actions,
         "tool_calls": tool_calls,
-        "source_label": raw_source_label,
+        "source_label": source_label,
     }
     preview = [
         f"• **{a.get('target')}** → `{a.get('pos')}`" + (f" *({a['step_label']})*" if a.get("step_label") else "")
@@ -347,7 +432,7 @@ def execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tu
     ]
     tool_badge = f"\n🛠️ **Çağrılan Araç(lar):** `{', '.join(tool_calls)}`" if tool_calls else ""
     prompt = (
-        "⚠️ **Unity Bağlı Değil!**" + tool_badge
+        note_text + "⚠️ **Unity Bağlı Değil!**" + tool_badge
         + "\nUnity editöründe Play modu aktif görünmüyor. Aşağıdaki eylem planı hazırlandı:\n"
         + "\n".join(preview)
         + "\n\n**Unity aktif değil, `mock_scene` üzerinden işleme devam edilsin mi?**\n"
@@ -439,7 +524,7 @@ def handle_decision_confirm(history: list):
                 return say("🚨 **İşlem Engellendi:** Uygulanabilecek güvenli bir eylem bulunamadı.")
             if pending["unity_at_plan"] != is_unity_connected():
                 return say("⚠️ Unity bağlantı durumu bu arada değişti. Komutu tekrar verin.")
-            if check_action_collisions(chosen, CURRENT_SCENE_STATE.get("objects", []))["has_collision"]:
+            if check_action_collisions(chosen, CURRENT_SCENE_STATE.get("objects", []), MEMORY.initial)["has_collision"]:
                 return say("🚨 Sahne değişmiş, plan artık güvenli değil. Komutu tekrar verin.")
 
             if not is_unity_connected():
@@ -454,6 +539,10 @@ def handle_decision_confirm(history: list):
                     lock=True,
                 )
             return say(dispatch_actions(chosen, source_label, tool_calls=tool_calls))
+
+        if kind == "partial":
+            msg, needs_confirm, yes_lbl, no_lbl = process_actions(pending["all_actions"], tool_calls, source_label)
+            return say(msg, lock=needs_confirm, yes=yes_lbl, no=no_lbl)
 
         # kind == "mock"
         if is_unity_connected():
@@ -473,16 +562,13 @@ def handle_decision_cancel(history: list):
             "role": "user",
             "text": "Sistem Notu: Önceki eylem kullanıcı tarafından iptal edildi; yeni komutta nesne belirtilmezse mutlaka sor.",
         })
-        CHAT_HISTORY.append({
-            "role": "model",
-            "text": "Anlaşıldı, iptal edilen eylemi yok sayıyorum.",
-        })
-        
+        CHAT_HISTORY.append({"role": "model", "text": "Anlaşıldı, iptal edilen eylemi yok sayıyorum."})
 
         reason = (
             "Çarpışma riski nedeniyle işlem iptal edildi; hiçbir nesne hareket ettirilmedi."
             if pending and pending.get("kind") == "collision"
-            else "`mock_scene` üzerinde değişiklik yapılmadı."
+            else "`mock_scene` üzerinde değişiklik yapılmadı." if pending and pending.get("kind") == "mock"
+            else "Hiçbir nesne hareket ettirilmedi."
         )
         history.append({"role": "assistant", "content": f"🛑 **İşlem İptal Edildi:** {reason}"})
         return _ui(history, False, clear_text=False)

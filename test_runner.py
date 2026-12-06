@@ -21,13 +21,20 @@ import time
 from collections import defaultdict
 from datetime import datetime
 
-from output_guard import build_system_instruction, generate_validated_response, history_turns
+from output_guard import (
+    FLOOR_Y,
+    MAX_SINGLE_STEP_OFFSET,
+    WORKSPACE_BOUNDS,
+    build_system_instruction,
+    generate_validated_response,
+    history_turns,
+)
 from scene_engine import (
     SpatialMemory,
     apply_actions_to_scene,
-    check_action_collisions,
     copy_scene,
     get_obj_geom,
+    plan_safe_actions,
 )
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,15 +43,32 @@ SINGLE_CATEGORIES = {
     "ambiguous": "ambiguous_commands",
     "invalid": "invalid_commands",
     "collision": "collision_commands",
+    "partial": "partial_commands",
+    "reroute": "reroute_commands",
+    "advanced": "advanced_commands",
+    "status": "status_commands",
 }
 CATEGORY_TITLES = {
     "action_commands": "Geçerli eylem komutları",
     "ambiguous_commands": "Belirsiz komutlar (netleştirme)",
     "invalid_commands": "Uygulanamaz komutlar (reddetme)",
     "collision_commands": "Çarpışma riskli komutlar",
+    "partial_commands": "Kısmi uygulama (bir kısmı uygulanamaz)",
+    "reroute_commands": "Alternatif rota gerektiren komutlar",
+    "advanced_commands": "Yer değiştirme / altına koyma / ortasına koyma / zemin",
+    "status_commands": "Durum soruları (Python cevaplar)",
     "dialogues": "Çok turlu diyaloglar",
 }
 POS_TOL = 0.03
+# app.py yazılı ve sesli girdiyi normalize_turkish_text'ten geçirir; test de aynı hattı ölçmeli.
+NORMALIZE = True
+
+
+def _prepare(command: str) -> str:
+    if not NORMALIZE:
+        return command
+    from stt_adapter import normalize_turkish_text
+    return normalize_turkish_text(command) or command
 
 
 # ---------------------------------------------------------
@@ -57,6 +81,9 @@ def _obj(scene: dict, name: str) -> dict | None:
 def evaluate_check(check: dict, before: dict, after: dict, memory: SpatialMemory) -> tuple[bool, str]:
     """Eylem uygulandıktan sonraki fiziksel/mantıksal son koşulları doğrular."""
     for key, val in check.items():
+        missing = [n for n in (val if key in ("on_top", "at_initial") else list(val)) if _obj(after, n) is None]
+        if missing:  # veri kümesinde yazım hatası: KeyError/TypeError ile tüm koşuyu düşürmek yerine testi başarısız say
+            return False, f"{key}: sahnede bulunmayan nesne(ler): {missing}"
         if key == "on_top":
             t, s = _obj(after, val[0]), _obj(after, val[1])
             tc, ts = get_obj_geom(t)
@@ -90,7 +117,7 @@ def run_one(client, model, test: dict, scene: dict, memory: SpatialMemory, histo
     res = generate_validated_response(
         client=client,
         model_name=model,
-        user_prompt=command,
+        user_prompt=_prepare(command),
         system_instruction=build_system_instruction(scene["objects"], mem_dict),
         chat_history=history,
         scene_objects=scene["objects"],
@@ -106,11 +133,20 @@ def run_one(client, model, test: dict, scene: dict, memory: SpatialMemory, histo
     targets = sorted({a["target"].lower() for a in actions})
     collisions = []
 
+    rerouted = False
     if actual == "action":
-        report = check_action_collisions(actions, scene["objects"])
-        if report["has_collision"]:
+        plan = plan_safe_actions(
+            actions, scene["objects"], memory.initial,
+            bounds=WORKSPACE_BOUNDS, floor_y=FLOOR_Y, max_step=MAX_SINGLE_STEP_OFFSET,
+        )
+        actions = plan["actions"]
+        rerouted = bool(plan["notes"])
+        targets = sorted({a["target"].lower() for a in actions})
+        if plan["report"]["has_collision"]:
             actual = "collision"
-            collisions = [f"{a}↔{b}" for a, b, _ in report["collisions"]]
+            collisions = [f"{a}↔{b}" for a, b, _ in plan["report"]["collisions"]]
+        elif res.get("skipped"):
+            actual = "partial"  # uygulanabilir kısım var, bir kısmı atlandı (arayüzde onay ister)
 
     expected = test["expected_type"]
     type_ok = actual == expected
@@ -118,12 +154,16 @@ def run_one(client, model, test: dict, scene: dict, memory: SpatialMemory, histo
     if "expected_tools" in test:
         tools_ok = sorted(tools) == sorted(test["expected_tools"])
     targets_ok = None
-    if "expected_targets" in test and actual in ("action", "collision"):
+    if "expected_targets" in test and actual in ("action", "collision", "partial"):
         targets_ok = targets == sorted(t.lower() for t in test["expected_targets"])
 
     check_ok, check_msg = None, ""
     # Eylem uygulanacaksa (diyalog adımı veya son koşul denetimi) önce uygula
-    if actual == "action" and (test.get("apply") or "check" in test):
+    reroute_ok = None
+    if "expect_reroute" in test:
+        reroute_ok = rerouted == bool(test["expect_reroute"])
+
+    if actual in ("action", "partial") and (test.get("apply") or "check" in test):
         snap = memory.snapshot(actions, scene["objects"])
         undo = {a["target"].lower() for a in actions if a.get("undo")}
         apply_actions_to_scene(scene["objects"], actions)
@@ -131,14 +171,18 @@ def run_one(client, model, test: dict, scene: dict, memory: SpatialMemory, histo
         if "check" in test:
             check_ok, check_msg = evaluate_check(test["check"], before, scene, memory)
 
-    if res.get("type") in ("action", "ask_user", "reject_command"):
-        history.extend(history_turns(command, res))
+    if res.get("type") in ("action", "ask_user", "reject_command", "info"):
+        history.extend(history_turns(_prepare(command), res))
         del history[:-8]
 
-    passed = type_ok and all(x is not False for x in (tools_ok, targets_ok, check_ok))
+    passed = type_ok and all(x is not False for x in (tools_ok, targets_ok, check_ok, reroute_ok))
     detail = res.get("question") or res.get("reason") or res.get("message") or ""
     if actual == "collision":
         detail = "Çarpışma: " + ", ".join(collisions)
+    if actual == "partial":
+        detail = "Atlanan: " + " ".join(res.get("skipped", []))
+    if rerouted:
+        detail = (detail + " | " if detail else "") + "alternatif rota kullanıldı"
 
     if sleep_s:
         time.sleep(sleep_s)
@@ -155,6 +199,8 @@ def run_one(client, model, test: dict, scene: dict, memory: SpatialMemory, histo
         "targets_ok": targets_ok,
         "check_ok": check_ok,
         "check_msg": check_msg,
+        "rerouted": rerouted,
+        "reroute_ok": reroute_ok,
         "attempts": res.get("_attempts", 1),
         "latency_s": round(latency, 2),
         "detail": detail,
@@ -168,7 +214,8 @@ def print_result(prefix: str, r: dict) -> None:
     print(f"      beklenen={r['expected']} gelen={r['actual']} | araçlar={r['tools']} | deneme={r['attempts']} | {r['latency_s']}s")
     if r["detail"]:
         print(f"      yanıt: {r['detail']}")
-    for label, ok in (("araç", r["tools_ok"]), ("hedef", r["targets_ok"]), ("son koşul", r["check_ok"])):
+    for label, ok in (("araç", r["tools_ok"]), ("hedef", r["targets_ok"]), ("son koşul", r["check_ok"]),
+                      ("alternatif rota", r.get("reroute_ok"))):
         if ok is False:
             extra = f" ({r['check_msg']})" if label == "son koşul" and r["check_msg"] else ""
             print(f"      ⚠ {label} beklentisi karşılanmadı{extra}")
@@ -216,13 +263,17 @@ def build_report(results: dict[str, list[dict]], model: str) -> str:
     if not failed:
         lines.append("Başarısız komut yok.")
     for r in failed:
-        lines.append(f"- `{r['command']}` — beklenen **{r['expected']}**, gelen **{r['actual']}** {('(' + r['check_msg'] + ')') if r['check_msg'] else ''}")
+        why = [lbl for lbl, k in (("araç", "tools_ok"), ("hedef", "targets_ok"), ("son koşul", "check_ok"),
+                                  ("alternatif rota", "reroute_ok")) if r.get(k) is False]
+        why_txt = f" [karşılanmayan: {', '.join(why)}]" if why else ""
+        lines.append(f"- `{r['command']}` — beklenen **{r['expected']}**, gelen **{r['actual']}**{why_txt} "
+                     f"{('(' + r['check_msg'] + ')') if r['check_msg'] else ''}")
         if r["detail"]:
             lines.append(f"  - Yanıt: {r['detail']}")
     lines += [
         "",
         "> **Not:** Doğruluk = tür + (varsa) araç + hedef nesne + fiziksel son koşul beklentilerinin tamamının sağlanması.",
-        "> Tür doğruluğu yalnızca yanıt türünü (action / ask_user / reject_command / collision) karşılaştırır.",
+        "> Tür doğruluğu yalnızca yanıt türünü (action / ask_user / reject_command / collision / partial) karşılaştırır.",
     ]
     return "\n".join(lines)
 
@@ -237,9 +288,12 @@ def main() -> None:
     ap.add_argument("--model", default=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"))
     ap.add_argument("--only", choices=[*SINGLE_CATEGORIES, "dialogues"], default=None)
     ap.add_argument("--sleep", type=float, default=1.0, help="komutlar arası bekleme (API hız sınırı için)")
+    ap.add_argument("--raw", action="store_true", help="komutları normalize etmeden gönder (app.py'den farklı davranır)")
     args = ap.parse_args()
+    global NORMALIZE
+    NORMALIZE = not args.raw
 
-    api_key = os.environ.get("GEMINI_API_KEY", "BURAYA_GEMİNİ_API_KEY_GİRİN").strip()
+    api_key = os.environ.get("GEMINI_API_KEY", "BURAYA_GEMINI_API_KEY").strip()
     if not api_key:
         raise SystemExit("GEMINI_API_KEY ortam değişkeni tanımlı değil. (API anahtarını koda yazmayın.)")
     from google import genai

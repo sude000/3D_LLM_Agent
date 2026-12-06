@@ -1,3 +1,4 @@
+import importlib.util
 import os
 import re
 import shutil
@@ -20,13 +21,23 @@ except Exception as e:
     print(f"[STT Adaptörü Uyarı] ffmpeg ayarlanırken uyarı: {e}")
 
 _whisper_model = None
-WHISPER_AVAILABLE = True
+# Başlangıç değeri gerçek kuruluma göre belirlenir (önceden koşulsuz True idi: Whisper kurulu olmasa bile
+# arayüz "Aktif" gösteriyordu). Model ilk sesli komutta yüklenir; yükleme başarısız olursa False olur.
+WHISPER_AVAILABLE = (
+    importlib.util.find_spec("whisper") is not None and importlib.util.find_spec("imageio_ffmpeg") is not None
+)
 
-# Whisper'a sahne kelimelerini ve "birim" kalıbını öğreten bağlam ipucu
+# Whisper'a sahnenin sözcük dağarcığını ve komut kalıplarını öğreten bağlam ipucu.
+# Whisper bu metni "önceki konuşma" gibi kullanır: doğal cümleler, tek tek kelime listesinden daha iyi çalışır.
+# Sınır: ~224 token; bu metin bunun rahatça altındadır.
 DOMAIN_INITIAL_PROMPT = (
-    "3B sanal ortam nesne kontrol komutları: kırmızı küp, mavi küp, yeşil küre, "
-    "sarı silindir, silindiri, küpü, küreyi, 1 birim, 2 birim, 3 birim, 4 birim, 5 birim, "
-    "sağa, sola, yukarı, aşağı, ileri, geri kaydır, kaldır, indir, götür, it, çek."
+    "Kırmızı küpü beyaz masanın üstüne koy. Mavi küpü yuvarlak masaya yerleştir. "
+    "Yeşil küreyi 3 birim ileri al. Sarı silindiri 2 birim yukarı kaldır. "
+    "Aracı kahverengi kapıya kadar ilerlet. Kamyoneti sarı kapıya sür. "
+    "Sandalyeyi masanın yanına çek. Küpü kürenin sağına koy. Elektrikli kamyoneti kapının önüne götür. "
+    "Kırmızı küp ile mavi küpün yerini değiştir. Küreyi küpün altına yerleştir. "
+    "Küpü 1 birim sola, 4 birim sağa, 5 birim geri kaydır, aşağı indir. "
+    "Önceki konumuna geri al. Başlangıç konumuna döndür."
 )
 
 
@@ -92,11 +103,14 @@ def normalize_turkish_text(raw_text: str) -> str:
         return ""
 
     cleaned = turkish_lower(raw_text.strip())
-    cleaned = re.sub(r"[^\w\s.,-]", " ", cleaned)
+    # Kesme işareti korunur: "chair_1'i", "Y'nin" gibi ekler komutun anlamını taşır.
+    cleaned = cleaned.replace("’", "'")
+    cleaned = re.sub(r"[^\w\s.,'-]", " ", cleaned)
 
     # 1. Konuşma dolgu kelimelerini temizle
     filler_words = [
-        r"\bı+\b", r"\be+\b", r"\ba+\b",
+        # tek harfli dolgular yalnızca bağımsız sözcükse silinir ("küp'e" içindeki ek korunur)
+        r"(?<![\w'])ı+\b", r"(?<![\w'])e+\b", r"(?<![\w'])a+\b",
         r"\bşey\b", r"\byani\b", r"\bişte\b",
         r"\bhani\b", r"\bfalan\b", r"\bfilan\b",
         r"\bmesela\b", r"\blütfen\b"
@@ -105,8 +119,9 @@ def normalize_turkish_text(raw_text: str) -> str:
         cleaned = re.sub(pattern, " ", cleaned)
 
     # 2. Yazıyla algılanan sayıları rakama dönüştür
+    #    "bir önceki konumuna" gibi deyimlerde "bir" sayı değildir; dönüştürülmez.
     number_map = {
-        r"\bbir\b": "1",
+        r"\bbir\b(?!\s+(?:önceki|daha|kez|kere|tane))": "1",
         r"\biki\b": "2",
         r"\büç\b": "3",
         r"\bdört\b": "4",
@@ -167,6 +182,8 @@ def transcribe_audio(audio_filepath: str) -> tuple[bool, str]:
             language="tr",
             initial_prompt=DOMAIN_INITIAL_PROMPT,
             temperature=0.0,
+            beam_size=5,                       # kısa komutlarda açgözlü çözümden belirgin şekilde daha isabetli
+            condition_on_previous_text=False,  # bir pencerenin hatası sonrakine taşınmasın
             fp16=False
         )
         raw_transcript = result.get("text", "").strip()

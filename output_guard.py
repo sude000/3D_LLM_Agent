@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import time
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
-from scene_engine import apply_actions_to_scene, copy_scene, get_obj_geom
+from scene_engine import FLOOR_EPS, apply_actions_to_scene, copy_scene, get_obj_geom, overlapping_objects
 
 FALLBACK_MESSAGE = "Anlayamadım, komutu farklı bir şekilde tekrar eder misiniz?"
 API_ERROR_MESSAGE = (
@@ -37,6 +38,7 @@ WORKSPACE_BOUNDS = {
 LIFT_CLEARANCE = 0.6       # place_on sırasında yüzey üstünden güvenli kaldırma payı
 APPROACH_CLEARANCE = 0.5   # move_to / move_next_to hedef nesneye yaklaşma güvenlik payı
 SURFACE_MARGIN = 0.05      # yüzeyde nesneler arası boşluk
+FLOOR_Y = float(os.environ.get("FLOOR_Y", "0.0"))   # zemin yüksekliği (Unity zemininiz y=0 değilse FLOOR_Y ortam değişkeniyle ayarlayın)
 
 
 # ---------------------------------------------------------
@@ -132,10 +134,69 @@ TOOL_SPECS: list[dict] = [
         ),
     },
     {
+        "name": "swap_positions",
+        "description": (
+            "İki hareketli nesnenin yerini birbiriyle değiştirir ('X ile Y'nin yerini değiştir', 'yer değiştir'). "
+            "Yörüngeyi (kaldır-geçir-indir) Python hesaplar."
+        ),
+        "parameters": _obj(
+            {
+                "object_a": {"type": "STRING", "description": "Birinci nesnenin tam adı."},
+                "object_b": {"type": "STRING", "description": "İkinci nesnenin tam adı."},
+            },
+            ["object_a", "object_b"],
+        ),
+    },
+    {
+        "name": "place_under",
+        "description": (
+            "Bir nesneyi (target) başka bir nesnenin (reference) ALTINA yerleştirir ('altına koy', 'altına yerleştir'). "
+            "Yalnızca referans nesnenin altında yeterli boşluk varsa mümkündür; aksi halde Python gerekçeyle reddeder."
+        ),
+        "parameters": _obj(
+            {
+                "target": {"type": "STRING", "description": "Taşınacak nesnenin tam adı."},
+                "reference": {"type": "STRING", "description": "Altına konulacak referans nesnenin tam adı."},
+            },
+            ["target", "reference"],
+        ),
+    },
+    {
+        "name": "place_between",
+        "description": (
+            "Bir nesneyi (target) iki referansın TAM ORTASINA yerleştirir ('X ile Y'nin ortasına / arasına koy'). "
+            "Referans olarak nesne adı verilir; bir nesnenin BAŞLANGIÇ konumu için 'ad:initial' yazılır "
+            "(ör. 'kürenin dönüş yolunun ortası' -> reference_a='sphere', reference_b='sphere:initial')."
+        ),
+        "parameters": _obj(
+            {
+                "target": {"type": "STRING", "description": "Taşınacak nesnenin tam adı."},
+                "reference_a": {"type": "STRING", "description": "Birinci referans: nesne adı veya 'ad:initial'."},
+                "reference_b": {"type": "STRING", "description": "İkinci referans: nesne adı veya 'ad:initial'."},
+            },
+            ["target", "reference_a", "reference_b"],
+        ),
+    },
+    {
+        "name": "get_status",
+        "description": (
+            "Sahne durumu soruları ('tüm nesneler başlangıç konumunda mı?', 'küp nerede?'). Cevabı Python gerçek "
+            "konumlardan üretir; durumu kendin tahmin etme."
+        ),
+        "parameters": _obj(
+            {
+                "topic": {"type": "STRING", "enum": ["initial", "positions"],
+                          "description": "initial=başlangıç konumunda mı, positions=konumları listele."},
+                "target": {"type": "STRING", "description": "Tek bir nesne sorulduysa adı (isteğe bağlı)."},
+            },
+            ["topic"],
+        ),
+    },
+    {
         "name": "ask_clarification",
         "description": (
             "Komut belirsizse (aynı türden birden fazla nesne varken hangisi belirtilmemişse, hiç nesne "
-            "belirtilmemişse, yön veya hedef eksikse) kullanıcıya kısa bir Türkçe netleştirme sorusu sorar."
+            "belirtilmemişse, miktar/hedef eksikse) kullanıcıya kısa bir Türkçe netleştirme sorusu sorar."
         ),
         "parameters": _obj(
             {"question": {"type": "STRING", "description": "Kullanıcıya sorulacak açık ve kısa Türkçe soru."}},
@@ -176,6 +237,10 @@ class ActionItem(BaseModel):
     pos: list[float] = Field(..., min_length=3, max_length=3, description="[dx, dy, dz] ofset vektörü")
     step_label: Optional[str] = Field(default=None, description="Ara nokta açıklaması (örn. 'yukarı kaldır')")
     undo: bool = Field(default=False, description="True ise bu hareket 'geri al' işlemidir (geçmiş yığınından çıkarılır)")
+    locked: bool = Field(default=False, description="True ise koreografisi sabittir; alternatif rota planlayıcı değiştirmez")
+    # Not: Pydantic varsayılan olarak tanımsız alanları SESSİZCE atar; planlayıcının okuduğu her bayrak burada tanımlı olmalı.
+    no_lift: bool = Field(default=False, description="True ise alternatif rota planlayıcı bu nesneyi havaya kaldırmaz (yalnızca dolanma)")
+    group: int = Field(default=0, ge=0, description="0 değilse: aynı gruptaki ardışık adımlar Unity'de EŞZAMANLI uygulanır (taşıyıcı + üstündekiler)")
 
     @field_validator("target")
     @classmethod
@@ -206,11 +271,13 @@ class ActionItem(BaseModel):
 
 
 class AgentResponse(BaseModel):
-    type: Literal["action", "ask_user", "reject_command"]
+    type: Literal["action", "ask_user", "reject_command", "info"]
     actions: Optional[list[ActionItem]] = None
     question: Optional[str] = None
     reason: Optional[str] = None
     tool_calls_summary: Optional[list[str]] = None
+    skipped: Optional[list[str]] = None   # kısmi uygulamada atlanan komutların gerekçeleri
+    message: Optional[str] = None         # type='info' için Python'un ürettiği durum bilgisi
 
     @model_validator(mode="after")
     def validate_by_type(self) -> "AgentResponse":
@@ -223,6 +290,9 @@ class AgentResponse(BaseModel):
         elif self.type == "reject_command":
             if not self.reason or not self.reason.strip():
                 raise ValueError("type='reject_command' olduğunda 'reason' alanı dolu olmalıdır.")
+        elif self.type == "info":
+            if not self.message or not self.message.strip():
+                raise ValueError("type='info' olduğunda 'message' alanı dolu olmalıdır.")
         return self
 
 
@@ -262,6 +332,12 @@ def _move(target: str, pos: list[float], label: Optional[str] = None, undo: bool
             item["undo"] = True
         out.append(item)
     return out
+
+
+def _lock(steps: list[dict]) -> list[dict]:
+    for st in steps:
+        st["locked"] = True
+    return steps
 
 
 def _two_phase(target: str, dx: float, dy: float, dz: float, label: str, undo: bool = False) -> list[dict]:
@@ -340,6 +416,145 @@ def _find_free_spot_on_surface(
     return None
 
 
+def _support_y(x: float, z: float, ceiling: float, exclude: set[str], scene_map: dict[str, dict]) -> float:
+    """(x, z) noktasının altındaki destek yüzeyi: üst yüzeyi 'ceiling'i aşmayan ve ayak izi noktayı kapsayan en yüksek nesne; yoksa zemin."""
+    best = FLOOR_Y
+    for o in scene_map.values():
+        if o["name"] in exclude:
+            continue
+        oc, osz = get_obj_geom(o)
+        top = oc[1] + osz[1] / 2.0
+        if top <= ceiling and abs(x - oc[0]) < osz[0] / 2.0 and abs(z - oc[2]) < osz[2] / 2.0:
+            best = max(best, top)
+    return best
+
+
+def _ref_geom(scene_map: dict[str, dict], memory: dict, spec) -> Optional[tuple[str, list[float], list[float]]]:
+    """'ad' -> nesnenin şimdiki kutusu; 'ad:initial' -> aynı nesnenin BAŞLANGIÇ konumundaki kutusu."""
+    raw = str(spec or "").strip()
+    want_initial = raw.lower().endswith(":initial")
+    obj = _find_obj(scene_map, raw[: -len(":initial")] if want_initial else raw)
+    if obj is None:
+        return None
+    c, sz = get_obj_geom(obj)
+    if want_initial:
+        init = (memory.get("initial") or {}).get(obj["name"].lower())
+        if init is None:
+            return None
+        cur = [float(v) for v in obj.get("position", [0.0, 0.0, 0.0])]
+        c = [c[i] + float(init[i]) - cur[i] for i in range(3)]
+        return f"{obj['name']} (başlangıç konumu)", c, sz
+    return obj["name"], c, sz
+
+
+def _order_restores(function_calls: list, scene_map: dict[str, dict], memory: dict) -> list:
+    """
+    Birden çok restore_position(initial) çağrısını bağımlılığa göre sıralar: bir nesnenin başlangıç noktası
+    başka bir (henüz dönmemiş) nesne tarafından işgal ediliyorsa, işgal eden önce gider. Döngü varsa özgün sıra korunur.
+    """
+    idx = [i for i, c in enumerate(function_calls)
+           if getattr(c, "name", "") == "restore_position"
+           and _norm((getattr(c, "args", {}) or {}).get("mode", "initial")) != "previous"]
+    if len(idx) < 2:
+        return function_calls
+    boxes = {}
+    for i in idx:
+        obj = _find_obj(scene_map, (function_calls[i].args or {}).get("target"))
+        init = (memory.get("initial") or {}).get(obj["name"].lower()) if obj else None
+        if obj is None or init is None:
+            return function_calls
+        c, sz = get_obj_geom(obj)
+        cur = [float(v) for v in obj.get("position", [0, 0, 0])]
+        boxes[i] = (c, [c[k] + float(init[k]) - cur[k] for k in range(3)], sz)
+
+    def overlaps(a, sa, b, sb):
+        return all(abs(a[k] - b[k]) < (sa[k] + sb[k]) / 2.0 - 0.02 for k in range(3))
+
+    before = {j: set() for j in idx}    # j'den önce gitmesi gerekenler
+    for i in idx:
+        for j in idx:
+            if i == j:
+                continue
+            if overlaps(boxes[i][0], boxes[i][2], boxes[j][1], boxes[j][2]):
+                before[j].add(i)        # i, j'nin hedefini işgal ediyor -> i önce
+            ci, si, cj, sj = boxes[i][0], boxes[i][2], boxes[j][0], boxes[j][2]
+            if (abs((cj[1] - sj[1] / 2.0) - (ci[1] + si[1] / 2.0)) <= RIDER_CONTACT_TOL
+                    and abs(cj[0] - ci[0]) < si[0] / 2.0 and abs(cj[2] - ci[2]) < si[2] / 2.0):
+                before[i].add(j)        # j, i'nin üstünde duruyor -> üstteki önce (yük taşıyıcıyla sürüklenmesin)
+    done, order = set(), []
+    while len(order) < len(idx):
+        ready = [j for j in idx if j not in done and before[j] <= done]
+        if not ready:
+            ready = [j for j in idx if j not in done][:1]   # döngü: özgün sıra
+        done.add(ready[0])
+        order.append(ready[0])
+    out = list(function_calls)
+    for slot, src in zip(idx, order):
+        out[slot] = function_calls[src]
+    return out
+
+
+RIDER_CONTACT_TOL = 0.03   # üstteki nesnenin tabanı ile taşıyıcının üst yüzeyi arasındaki temas payı
+
+
+def _riders_of(carrier_key: str, scene_map: dict[str, dict], exclude: set[str]) -> list[str]:
+    """
+    Taşıyıcının üstünde duran (tabanı üst yüzeye temas eden ve ağırlık merkezi taşıyıcının ayak izi içinde
+    kalan) hareketli nesneleri, üst üste yığınlar dahil (özyinelemeli), alttan üste sırayla döndürür.
+    """
+    out: list[str] = []
+    frontier = [carrier_key]
+    seen = set(exclude) | {carrier_key}
+    while frontier:
+        base_key = frontier.pop(0)
+        bc, bs = get_obj_geom(scene_map[base_key])
+        b_top = bc[1] + bs[1] / 2.0
+        for k, o in scene_map.items():
+            if k in seen or not o.get("movable", True) or o.get("kind") == "vehicle":
+                continue
+            oc, osz = get_obj_geom(o)
+            if (
+                abs((oc[1] - osz[1] / 2.0) - b_top) <= RIDER_CONTACT_TOL
+                and abs(oc[0] - bc[0]) < bs[0] / 2.0
+                and abs(oc[2] - bc[2]) < bs[2] / 2.0
+            ):
+                seen.add(k)
+                out.append(k)
+                frontier.append(k)
+    return out
+
+
+def _attach_riders(steps: list[dict], scene_map: dict[str, dict], working_scene: list[dict], next_group) -> list[dict]:
+    """
+    Her adımı, taşıyıcının üstündeki nesnelerle birlikte katı bir grup olarak genişletir ve çalışma sahnesine uygular.
+    Sıra (sıralı simülasyonda iç içe geçme olmasın diye): yükselirken üstten alta, diğer durumlarda alttan üste.
+    Planlayıcı grubu tek birim (birleşik kutu) olarak rotalar; yığını bölerek yalnızca birini yeniden rotalayamaz.
+    Unity, aynı 'group' değerli ardışık adımları eşzamanlı oynatır; böylece yığın tek parça hareket eder.
+    """
+    out: list[dict] = []
+    for st in steps:
+        carrier = str(st["target"]).lower()
+        riders = _riders_of(carrier, scene_map, exclude=set())
+        if not riders:
+            out.append(st)
+            apply_actions_to_scene(working_scene, [st])
+            continue
+        gid = next_group()
+        members = [carrier] + riders
+        if st["pos"][1] > 1e-6:
+            members.reverse()
+        group_steps = []
+        for k in members:
+            item = dict(st, target=scene_map[k]["name"], group=gid)
+            if k != carrier:
+                item.pop("undo", None)   # taşınan nesne için bu hareket yeni bir konum kaydıdır
+                item["step_label"] = f"{st['target']} üstünde taşınıyor"
+            group_steps.append(item)
+        out += group_steps
+        apply_actions_to_scene(working_scene, group_steps)
+    return out
+
+
 # ---------------------------------------------------------
 # DETERMİNİSTİK SEMANTİK ÇÖZÜCÜ (FUNCTION CALLS -> WAYPOINTS)
 # ---------------------------------------------------------
@@ -386,6 +601,19 @@ def _resolve_single_call(
             return "error", [], "Hareket miktarı sıfır; miktar belirtilmemişse varsayılan 2.0 birim kullan ya da ask_clarification çağır."
         if obj.get("kind") == "vehicle" and abs(dy) > 1e-4:
             return "reject_command", [], f"'{name}' bir kara aracıdır; dikey (Y ekseni) hareket edemez, yalnızca zeminde ilerleyebilir."
+        c_geo, s_geo = get_obj_geom(obj)
+        bottom = c_geo[1] - s_geo[1] / 2.0
+        if dy < 0 and bottom + dy < min(FLOOR_Y, bottom) - FLOOR_EPS:
+            max_drop = max(bottom - FLOOR_Y, 0.0)
+            if bottom < FLOOR_Y - 0.05:
+                why = (f"'{name}' zaten zeminin altında gömülü (tabanı y={round(bottom, 2)}, zemin y={FLOOR_Y}); "
+                       f"sahnede Y konumunu yükseltin.")
+            elif max_drop < 0.005:
+                why = f"'{name}' zaten zeminde (taban y={round(bottom, 2)}); daha aşağı indirilemez."
+            else:
+                why = (f"'{name}' zeminin altına indirilemez (tabanı şu an y={round(bottom, 2)}, zemin y={FLOOR_Y}); "
+                       f"en fazla {round(max_drop, 2)} birim indirilebilir.")
+            return "reject_command", [], why
         biggest = max(abs(dx), abs(dy), abs(dz))
         if biggest > MAX_SINGLE_STEP_OFFSET:
             return "reject_command", [], (
@@ -409,6 +637,8 @@ def _resolve_single_call(
             return "reject_command", [], f"'{t_name}' sabit bir nesne olduğu için taşınamaz."
         if t_obj.get("kind") == "vehicle":
             return "reject_command", [], f"'{t_name}' bir araçtır; başka bir nesnenin üstüne yerleştirilemez."
+        if s_name.lower() in _riders_of(t_name.lower(), scene_map, exclude=set()):
+            return "reject_command", [], f"'{s_name}' zaten '{t_name}' nesnesinin üstünde duruyor; '{t_name}' kendi üstündekinin üstüne konulamaz."
 
         t_center, t_size = get_obj_geom(t_obj)
         s_center, s_size = get_obj_geom(s_obj)
@@ -477,7 +707,27 @@ def _resolve_single_call(
         if travel <= 0.05:
             return "reject_command", [], f"'{t_name}' zaten '{l_name}' önüne güvenli mesafede yaklaşmış durumda."
 
-        return "action", _move(t_name, [round(ux * travel, 3), 0.0, round(uz * travel, 3)], f"{l_name} önüne ilerle"), ""
+        # İdeal durma noktası başka bir nesne tarafından doluysa (ör. yolda duran küp), landmark'ın önünde boş bir
+        # nokta ara: önce yanlara, sonra biraz geriye kaydır. (Hedef dolu olursa rota planlayıcı hiç rota arayamaz.)
+        scene_list = list(scene_map.values())
+        stop_x, stop_z = t_center[0] + ux * travel, t_center[2] + uz * travel
+        px, pz = -uz, ux   # yaklaşma yönüne dik
+        best = None
+        for back in (0.0, 0.5, 1.0, 1.5, 2.0, 3.0):
+            for lat in (0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0):
+                cx, cz = stop_x - ux * back + px * lat, stop_z - uz * back + pz * lat
+                if overlapping_objects([cx, t_center[1], cz], t_size, scene_list, exclude={t_name}):
+                    continue
+                cost = back * back + lat * lat
+                if best is None or cost < best[0]:
+                    best = (cost, cx, cz, back, lat)
+            if best is not None and best[3] == back:
+                break
+        if best is None:
+            return "reject_command", [], f"'{l_name}' önünde '{t_name}' için boş yer bulunamadı."
+        _, cx, cz, back, lat = best
+        label = f"{l_name} önüne ilerle" + (" (yol dolu: yana/geriye kaydırıldı)" if back or lat else "")
+        return "action", _move(t_name, [round(cx - t_center[0], 3), 0.0, round(cz - t_center[2], 3)], label), ""
 
     # ---------------- move_next_to ----------------
     if fn_name == "move_next_to":
@@ -501,36 +751,206 @@ def _resolve_single_call(
 
         t_center, t_size = get_obj_geom(t_obj)
         r_center, r_size = get_obj_geom(r_obj)
+        t_bottom = t_center[1] - t_size[1] / 2.0
+        r_bottom = r_center[1] - r_size[1] / 2.0
+        scene_list = list(scene_map.values())
 
-        candidates = {
-            "right": [r_center[0] + (r_size[0] + t_size[0]) / 2.0 + gap, r_center[2]],
-            "left": [r_center[0] - (r_size[0] + t_size[0]) / 2.0 - gap, r_center[2]],
-            "front": [r_center[0], r_center[2] + (r_size[2] + t_size[2]) / 2.0 + gap],
-            "back": [r_center[0], r_center[2] - (r_size[2] + t_size[2]) / 2.0 - gap],
-        }
-        if side in candidates:
-            dest_x, dest_z = candidates[side]
+        def spot(side_name: str, extra: float):
+            g = gap + extra
+            if side_name == "right":
+                return r_center[0] + (r_size[0] + t_size[0]) / 2.0 + g, r_center[2]
+            if side_name == "left":
+                return r_center[0] - (r_size[0] + t_size[0]) / 2.0 - g, r_center[2]
+            if side_name == "front":
+                return r_center[0], r_center[2] + (r_size[2] + t_size[2]) / 2.0 + g
+            return r_center[0], r_center[2] - (r_size[2] + t_size[2]) / 2.0 - g
+
+        def place_at(side_name: str):
+            """Yan için, çakışmayan en yakın noktayı (gerekirse boşluğu 0.1'lik adımlarla artırarak) bulur.
+            Hedef, varış noktasının altındaki destek yüzeyine (masa/zemin) oturur; böylece masa kenarına
+            yarı gömülü ya da havada asılı yerleşim üretilmez."""
+            for k in range(0, 31):
+                x, z = spot(side_name, 0.1 * k)
+                support = _support_y(x, z, r_bottom + 0.05, {t_name, r_name}, scene_map)
+                dy_ = 0.0 if t_obj.get("kind") == "vehicle" else support - t_bottom
+                center = [x, t_center[1] + dy_, z]
+                if not overlapping_objects(center, t_size, scene_list, exclude={t_name}):
+                    return x, z, dy_, 0.1 * k
+            return None
+
+        if side in ("right", "left", "front", "back"):
+            sides = [side]
         else:
-            dest_x, dest_z = min(
-                candidates.values(),
-                key=lambda pt: math.hypot(pt[0] - t_center[0], pt[1] - t_center[2]),
-            )
+            sides = sorted(("right", "left", "front", "back"),
+                           key=lambda sd: math.hypot(spot(sd, 0)[0] - t_center[0], spot(sd, 0)[1] - t_center[2]))
+        found = None
+        for sd in sides:
+            found = place_at(sd)
+            if found:
+                break
+        if not found:
+            return "reject_command", [], f"'{r_name}' çevresinde '{t_name}' için boş yer bulunamadı."
+        dest_x, dest_z, dy, extra = found
 
         dx = round(dest_x - t_center[0], 3)
         dz = round(dest_z - t_center[2], 3)
-
-        # Dikey hizalama: hedefin tabanı, referansın tabanıyla aynı seviyeye gelsin (havada asılı kalmasın)
-        t_bottom = t_center[1] - t_size[1] / 2.0
-        r_bottom = r_center[1] - r_size[1] / 2.0
-        dy = round(r_bottom - t_bottom, 3)
+        dy = round(dy, 3)
         if abs(dy) < 0.02:
             dy = 0.0
-        if t_obj.get("kind") == "vehicle":
-            dy = 0.0  # araçlar yalnızca zeminde hareket eder
 
-        steps = _two_phase(t_name, dx, dy, dz, f"{r_name} yanına")
+        label = f"{r_name} yanına" + (f" (engel nedeniyle {round(extra, 1)} birim uzağa)" if extra > 1e-6 else "")
+        steps = _two_phase(t_name, dx, dy, dz, label)
         if not steps:
             return "reject_command", [], f"'{t_name}' zaten '{r_name}' nesnesinin yanında."
+        return "action", steps, ""
+
+    # ---------------- place_between ----------------
+    if fn_name == "place_between":
+        t_obj = _find_obj(scene_map, args.get("target"))
+        if t_obj is None:
+            return "error", [], f"'{args.get('target')}' sahnede bulunmuyor. reject_command çağır."
+        ga, gb = _ref_geom(scene_map, memory, args.get("reference_a")), _ref_geom(scene_map, memory, args.get("reference_b"))
+        if ga is None:
+            return "error", [], f"'{args.get('reference_a')}' sahnede bulunmuyor (ya da başlangıç kaydı yok). reject_command çağır."
+        if gb is None:
+            return "error", [], f"'{args.get('reference_b')}' sahnede bulunmuyor (ya da başlangıç kaydı yok). reject_command çağır."
+        tn = t_obj["name"]
+        if not t_obj.get("movable", True):
+            return "reject_command", [], f"'{tn}' sabit bir nesnedir ve hareket ettirilemez."
+        if tn in (ga[0], gb[0]) or tn.lower() in (_norm(args.get("reference_a")), _norm(args.get("reference_b"))):
+            return "reject_command", [], f"'{tn}' kendisine göre ortalanamaz."
+        t_center, t_size = get_obj_geom(t_obj)
+        mx, mz = (ga[1][0] + gb[1][0]) / 2.0, (ga[1][2] + gb[1][2]) / 2.0
+        ceiling = min(ga[1][1] - ga[2][1] / 2.0, gb[1][1] - gb[2][1] / 2.0) + 0.05
+        support = _support_y(mx, mz, ceiling, {tn}, scene_map)
+        t_bottom = t_center[1] - t_size[1] / 2.0
+        dy = 0.0 if t_obj.get("kind") == "vehicle" else round(support - t_bottom, 3)
+        if abs(dy) < 0.02:
+            dy = 0.0
+        final = [mx, t_center[1] + dy, mz]
+        blockers = overlapping_objects(final, t_size, scene_map.values(), exclude={tn})
+        if blockers:
+            return "reject_command", [], (
+                f"{ga[0]} ile {gb[0]} arasındaki orta nokta '{blockers[0]}' tarafından dolu / yer yetersiz; "
+                f"'{tn}' oraya yerleştirilemez."
+            )
+        dx, dz = round(mx - t_center[0], 3), round(mz - t_center[2], 3)
+        steps = _two_phase(tn, dx, dy, dz, f"{ga[0]} ile {gb[0]} arasına")
+        if not steps:
+            return "reject_command", [], f"'{tn}' zaten bu iki nesnenin tam ortasında."
+        return "action", steps, ""
+
+    # ---------------- get_status ----------------
+    if fn_name == "get_status":
+        topic = _norm(args.get("topic", "initial"))
+        init = memory.get("initial", {})
+        one = _find_obj(scene_map, args.get("target")) if args.get("target") else None
+        objs = [one] if one else [o for o in scene_map.values() if o.get("movable", True)]
+        if topic == "positions":
+            lines = [f"{o['name']}: {[round(float(v), 2) for v in o.get('position', [])]}" for o in objs]
+            return "info", [], "Güncel konumlar -> " + "; ".join(lines)
+        away = []
+        for o in objs:
+            ip = init.get(o["name"].lower())
+            cur = [float(v) for v in o.get("position", [0, 0, 0])]
+            if ip is not None:
+                d = math.dist(cur, ip)
+                if d > 0.03:
+                    away.append(f"{o['name']} ({round(d, 2)} birim uzakta)")
+        if not away:
+            return "info", [], "Evet, " + ("bu nesne" if one else "tüm hareketli nesneler") + " başlangıç konumunda."
+        return "info", [], "Hayır, başlangıç konumunda olmayanlar: " + ", ".join(away) + "."
+
+    # ---------------- swap_positions ----------------
+    if fn_name == "swap_positions":
+        a = _find_obj(scene_map, args.get("object_a"))
+        b = _find_obj(scene_map, args.get("object_b"))
+        if a is None:
+            return "error", [], f"'{args.get('object_a')}' sahnede bulunmuyor. reject_command çağır."
+        if b is None:
+            return "error", [], f"'{args.get('object_b')}' sahnede bulunmuyor. reject_command çağır."
+        if a["name"] == b["name"]:
+            return "reject_command", [], "Bir nesne kendisiyle yer değiştiremez."
+        for o in (a, b):
+            if not o.get("movable", True):
+                return "reject_command", [], f"'{o['name']}' sabit bir nesnedir; yer değiştirme için hareket ettirilemez."
+        ak, bk = a["name"].lower(), b["name"].lower()
+        if bk in _riders_of(ak, scene_map, set()) or ak in _riders_of(bk, scene_map, set()):
+            return "reject_command", [], f"'{a['name']}' ile '{b['name']}' üst üste duruyor; yer değiştirmek yerine üstteki nesneyi taşıyın."
+        if a.get("kind") == "vehicle" and b.get("kind") == "vehicle":
+            return "reject_command", [], "İki araç havaya kaldırılamadığı için birbirinin yerine geçemez (yalnızca zeminde ilerleyebilirler)."
+        if a.get("kind") == "vehicle":
+            a, b = b, a  # havaya kaldırılacak olan araç olmasın
+        an, bn = a["name"], b["name"]
+        ac, asz = get_obj_geom(a)
+        bc, bsz = get_obj_geom(b)
+        a_bot, b_bot = ac[1] - asz[1] / 2.0, bc[1] - bsz[1] / 2.0
+        dyB = round(a_bot - b_bot, 3)
+        if b.get("kind") == "vehicle" and abs(dyB) > 0.02:
+            return "reject_command", [], f"'{bn}' bir araçtır; '{an}' farklı bir yükseklikte olduğu için yerine geçemez."
+        # A, B'nin üstünden geçecek kadar yükselir; B altından A'nın yerine kayar
+        hA = max(bsz[1] + 0.3, max(a_bot, b_bot) + bsz[1] + 0.3 - a_bot)
+        # A'nın yatay yolu (A'dan B'ye) üzerindeki diğer nesnelerin üstünden de geçebilmesi için yüksekliği artır
+        xmin, xmax = min(ac[0], bc[0]) - asz[0] / 2.0, max(ac[0], bc[0]) + asz[0] / 2.0
+        zmin, zmax = min(ac[2], bc[2]) - asz[2] / 2.0, max(ac[2], bc[2]) + asz[2] / 2.0
+        for other in scene_map.values():
+            if other["name"] in (an, bn):
+                continue
+            oc, osz = get_obj_geom(other)
+            if oc[0] + osz[0] / 2 > xmin and oc[0] - osz[0] / 2 < xmax and oc[2] + osz[2] / 2 > zmin and oc[2] - osz[2] / 2 < zmax:
+                hA = max(hA, oc[1] + osz[1] / 2.0 + 0.15 - a_bot)
+        hA = round(hA, 3)
+        final_dyA = round(b_bot - (a_bot + hA), 3)
+        steps = []
+        steps += _lock(_move(an, [0.0, hA, 0.0], "yukarı kaldır"))
+        # B'nin yolu gerekirse yeniden planlanabilir, ANCAK yalnızca zeminde dolanarak: havaya kaldırılırsa
+        # yukarıda bekleyen A ile çarpışabilir.
+        for st in _two_phase(bn, ac[0] - bc[0], dyB, ac[2] - bc[2], f"{an} yerine geç"):
+            st["no_lift"] = True
+            steps.append(st)
+        steps += _lock(_move(an, [round(bc[0] - ac[0], 3), 0.0, round(bc[2] - ac[2], 3)], f"{bn} yerine taşı"))
+        steps += _lock(_move(an, [0.0, final_dyA, 0.0], "yerine indir"))
+        return "action", steps, ""
+
+    # ---------------- place_under ----------------
+    if fn_name == "place_under":
+        t_obj = _find_obj(scene_map, args.get("target"))
+        r_obj = _find_obj(scene_map, args.get("reference"))
+        if t_obj is None:
+            return "error", [], f"'{args.get('target')}' sahnede bulunmuyor. reject_command çağır."
+        if r_obj is None:
+            return "error", [], f"'{args.get('reference')}' sahnede bulunmuyor. reject_command çağır."
+        tn, rn = t_obj["name"], r_obj["name"]
+        if tn == rn:
+            return "reject_command", [], "Bir nesne kendisinin altına yerleştirilemez."
+        if not t_obj.get("movable", True):
+            return "reject_command", [], f"'{tn}' sabit bir nesnedir ve hareket ettirilemez."
+        tc, ts = get_obj_geom(t_obj)
+        rc, rs = get_obj_geom(r_obj)
+        r_bot = rc[1] - rs[1] / 2.0
+        gap = r_bot - FLOOR_Y
+        if gap < ts[1] + 0.05:
+            return "reject_command", [], (
+                f"'{rn}' nesnesinin altında '{tn}' için yeterli boşluk yok (alttaki boşluk {round(max(gap, 0.0), 2)} birim, "
+                f"'{tn}' yüksekliği {round(ts[1], 2)} birim). Zemine oturan nesnelerin (masa, sandalye, küp...) altı, "
+                f"tek bir sınır kutusu (bounds) ile modellendiği için boşluk sayılmaz; 'altına' yerleştirme yalnızca havada duran nesneler için mümkündür."
+            )
+        t_bot = tc[1] - ts[1] / 2.0
+        dy = round(FLOOR_Y - t_bot, 3)
+        if t_obj.get("kind") == "vehicle" and abs(dy) > 0.02:
+            return "reject_command", [], f"'{tn}' bir araçtır; zeminden ayrılamaz."
+        dx, dz = round(rc[0] - tc[0], 3), round(rc[2] - tc[2], 3)
+        final = [rc[0], tc[1] + dy, rc[2]]
+        blockers = overlapping_objects(final, ts, scene_map.values(), exclude={tn})
+        if blockers:
+            return "reject_command", [], f"'{rn}' altındaki nokta '{blockers[0]}' tarafından dolu; '{tn}' oraya yerleştirilemez."
+        steps = []
+        if abs(dy) > 1e-3:
+            steps += _move(tn, [0.0, dy, 0.0], "zemine in")
+        if abs(dx) > 1e-3 or abs(dz) > 1e-3:
+            steps += _move(tn, [dx, 0.0, dz], f"{rn} altına kaydır")
+        if not steps:
+            return "reject_command", [], f"'{tn}' zaten '{rn}' nesnesinin altında."
         return "action", steps, ""
 
     # ---------------- restore_position ----------------
@@ -588,7 +1008,8 @@ def resolve_and_validate_function_calls(
     """
     Gemini'den dönen function_calls listesini çözer, birleştirir ve Pydantic + çalışma alanı sınırlarıyla doğrular.
     Politikalar:
-      - Çoklu çağrıda bir çağrı dahi reddedilirse tümü atomik olarak reddedilir.
+      - Çoklu çağrıda bazıları uygulanamıyorsa (red/belirsiz), uygulanabilir olanlar 'skipped' listesiyle birlikte
+        döner; arayüz kullanıcıdan "mümkün olanla devam / iptal" onayı ister. Hiçbiri uygulanamıyorsa red/soru döner.
       - Aynı turdaki ardışık çağrılar, önceki çağrıların sonucunu görür (çalışma kopyası güncellenir).
     """
     if not function_calls:
@@ -600,10 +1021,16 @@ def resolve_and_validate_function_calls(
     working_scene = copy_scene({"objects": scene_objects})["objects"]
     scene_map = {str(o.get("name", "")).strip().lower(): o for o in working_scene if str(o.get("name", "")).strip()}
 
+    # Toplu "başlangıca döndür" komutlarında bağımlılığa göre sırala (işgal edilmiş hedefler için)
+    function_calls = _order_restores(list(function_calls), scene_map, memory)
+
     merged_actions: list[dict] = []
+    info_messages: list[str] = []
     call_summaries: list[str] = []
     ask_messages: list[str] = []
     reject_reasons: list[str] = []
+    skipped: list[str] = []
+    group_counter = iter(range(1, 1_000_000))
 
     for call in function_calls:
         fn_name = getattr(call, "name", "") or ""
@@ -615,13 +1042,23 @@ def resolve_and_validate_function_calls(
             return False, None, msg
         if status == "reject_command":
             reject_reasons.append(msg)
+            skipped.append(f"🚫 {msg}")
         elif status == "ask_user":
             ask_messages.append(msg)
+            skipped.append(f"🤔 {msg}")
+        elif status == "info":
+            info_messages.append(msg)
         elif status == "action":
-            merged_actions.extend(resolved)
-            apply_actions_to_scene(working_scene, resolved)  # sonraki çağrılar güncel konumu görsün
+            # Üstteki nesneleri taşıyıcıyla birlikte götür; çalışma sahnesi de burada güncellenir
+            # (sonraki çağrılar güncel konumu görsün)
+            merged_actions.extend(_attach_riders(resolved, scene_map, working_scene, lambda: next(group_counter)))
 
-    if reject_reasons:
+    if info_messages and not merged_actions and not reject_reasons and not ask_messages:
+        candidate = {"type": "info", "message": " ".join(info_messages), "tool_calls_summary": call_summaries}
+    elif merged_actions and (reject_reasons or ask_messages):
+        # KISMİ UYGULAMA: uygulanabilir eylemler korunur, uygulanamayanlar 'skipped' olarak bildirilir
+        candidate = {"type": "action", "actions": merged_actions, "tool_calls_summary": call_summaries, "skipped": skipped}
+    elif reject_reasons:
         candidate = {"type": "reject_command", "reason": " ".join(reject_reasons), "tool_calls_summary": call_summaries}
     elif ask_messages:
         candidate = {"type": "ask_user", "question": " ".join(ask_messages), "tool_calls_summary": call_summaries}
@@ -684,6 +1121,11 @@ Geçerli nesne adları: {names}
 KONUM BELLEĞİ:
 {build_memory_summary(memory)}
 
+BİRİMLER: 1 birim = 1 metre. "santim/cm" -> /100 (5 santim = 0.05), "metre" -> aynen.
+SESLİ KOMUT GÜRÜLTÜSÜ: Komutlar Whisper çıktısı olabilir; bozuk sözcükleri en yakın sahne nesnesine göre yorumla
+(ör. "kamünat/kameranet" = kamyonet, "köpen" = küpün, "kahve dengi" = kahverengi, "sandalyaya 2" = sandalye 2). Virgülle bölünmüş
+cümleleri ("yeşil küre, 4 birim ileri götür") tek komut say.
+
 ÇALIŞMA ALANI SINIRLARI:
 - Tek adımda en fazla ±{MAX_SINGLE_STEP_OFFSET} birim hareket. Sahne sınırları: X {WORKSPACE_BOUNDS['x']}, Y {WORKSPACE_BOUNDS['y']}, Z {WORKSPACE_BOUNDS['z']}.
 
@@ -692,7 +1134,6 @@ NESNE EŞLEŞTİRME:
 - Renk belirtilmişse sahnedeki "color" alanıyla eşleştir ("kırmızı küp" -> color=kırmızı olan küp). Renk, belirsizliği ortadan kaldırır.
 - Eş anlamlılar: küp/kutu/blok -> küp; küre/top -> sphere; silindir -> cylinder; araç/araba/kamyonet/kamyon -> kind=vehicle;
   masa -> table; kapı -> door; sandalye -> chair.
-- Aynı tür ve renkte birden fazla nesne varsa (ör. iki kahverengi sandalye) soruda nesnelerin teknik adlarını (chair_1, chair_2) veya konum ipuçlarını belirt.
 
 ARAÇ SEÇİM KURALLARI:
 1. "X'i Y'nin üstüne koy / yerleştir"                      -> place_on(target, surface)
@@ -702,6 +1143,15 @@ ARAÇ SEÇİM KURALLARI:
 4. "N birim sağa/sola/ileri/geri/yukarı/aşağı"            -> move_object(target, dx, dy, dz)
    Yönler: sağa +dx, sola -dx, yukarı +dy, aşağı -dy, ileri +dz, geri -dz. Miktar yoksa 2.0 birim al.
    Araçlar için dy=0 olmalıdır.
+4b. "X ile Y'nin yerini değiştir / yer değiştir"             -> swap_positions(object_a, object_b)
+4c. "X'i Y'nin altına koy / yerleştir"                     -> place_under(target, reference)
+    ("üstüne" -> place_on; "altına" -> place_under; ikisini karıştırma.)
+4d. "X'i Y ile Z'nin ortasına / arasına koy"                -> place_between(target, reference_a, reference_b)
+    "2 küpün arasına" = cube ile cube_2. "Y'nin dönüş yolunun ortası" = Y'nin şimdiki konumu ile başlangıç konumu
+    arası -> reference_a="Y", reference_b="Y:initial". ASLA "desteklenmiyor" diye reddetme; bu araç vardır.
+4e. "X'i Y'nin N birim ilerisine / gerisine / sağına / soluna koy|götür" -> move_next_to(target, reference, side, gap=N)
+    (ilerisine=front, gerisine=back, sağına=right, soluna=left; N nesne yüzeyleri arası boşluktur.)
+4f. DURUM SORULARI ("tüm nesneler başlangıç konumunda mı?", "küp nerede?") -> get_status(topic). Cevabı kendin UYDURMA.
 5. "başlangıç konumuna / eski yerine döndür"               -> restore_position(target, mode="initial")
    "önceki konumuna getir / geri al"                       -> restore_position(target, mode="previous")
 6. BELİRSİZLİK -> ask_clarification(question):
@@ -718,6 +1168,9 @@ ARAÇ SEÇİM KURALLARI:
    - Sahneyle ilgisiz istekler (hava durumu, sohbet vb.).
    - Sınır aşan miktarlar (tek adımda ±{MAX_SINGLE_STEP_OFFSET} birimden fazla).
 8. ÇOKLU KOMUT: Aynı cümlede birden fazla bağımsız eylem varsa ilgili araçları AYNI turda birlikte çağır.
+   Biri uygulanamasa bile diğerleri için araç çağırmaya devam et; uygulanabilir olanlar yine yürütülür.
+   "Tüm nesneleri başlangıç konumuna getir" gibi komutlarda her nesne için ayrı restore_position çağır.
+9. ZEMİN: Nesneler zeminin altına indirilemez (zemin y={FLOOR_Y}). Çarpışma ve rota sorunlarını (dolanma, üstten aşırma) sen çözme; Python çözer.
 """.strip()
 
 
@@ -728,8 +1181,12 @@ def history_turns(user_prompt: str, result: dict) -> list[dict]:
         model_text = f"Netleştirme sorusu sordum: {result.get('question')}"
     elif rtype == "reject_command":
         model_text = f"Komutu reddettim: {result.get('reason')}"
+    elif rtype == "info":
+        model_text = f"Durum bilgisi verdim: {result.get('message')}"
     else:
         model_text = "Çağırdığım araçlar: " + "; ".join(result.get("tool_calls_summary", []))
+        if result.get("skipped"):
+            model_text += " | Atlanan: " + " ".join(result["skipped"])
     return [{"role": "user", "text": user_prompt}, {"role": "model", "text": model_text}]
 
 

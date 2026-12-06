@@ -1,5 +1,5 @@
 {
-  "_aciklama": "Her komut: id, command, expected_type (action|ask_user|reject_command|collision). Opsiyonel: expected_tools, expected_targets, check.",
+  "_aciklama": "Her komut: id, command, expected_type (action|ask_user|reject_command|collision|partial). Opsiyonel: expected_tools, expected_targets, expect_reroute, check.",
   "action_commands": [
     {
       "id": 1,
@@ -275,13 +275,19 @@
       "id": 1,
       "command": "Yeşil küreyi 3 birim sağa kaydır",
       "expected_type": "collision",
-      "note": "Küp (cube) yolun üstünde."
+      "note": "Hedef konum kırmızı küpün tam üstü: hedef dolu, rota yok."
     },
     {
       "id": 2,
-      "command": "Aracı sarı kapıya ilerlet",
+      "command": "Kırmızı küpü 3 birim sola kaydır",
       "expected_type": "collision",
-      "note": "Beyaz masa yolun üstünde."
+      "note": "Hedef konum yeşil kürenin tam yeri: hedef dolu, rota yok."
+    },
+    {
+      "id": 3,
+      "command": "Mavi küpü 1 birim sağa ve 2.5 birim ileri al",
+      "expected_type": "collision",
+      "note": "Hedef konum sarı silindirin içi: hedef dolu (tek ya da iki çağrı olarak üretilse de)."
     }
   ],
   "dialogues": [
@@ -365,6 +371,267 @@
             ]
           }
         }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Taşıma ilişkisi: üstteki küp tabanla birlikte gider",
+      "steps": [
+        {
+          "command": "Kırmızı küpü mavi küpün üstüne koy",
+          "expected_type": "action",
+          "expected_tools": [
+            "place_on"
+          ],
+          "apply": true,
+          "check": {
+            "on_top": [
+              "cube",
+              "cube_2"
+            ]
+          }
+        },
+        {
+          "command": "Mavi küpü 2 birim sola kaydır",
+          "expected_type": "action",
+          "expected_tools": [
+            "move_object"
+          ],
+          "expected_targets": [
+            "cube",
+            "cube_2"
+          ],
+          "apply": true,
+          "check": {
+            "on_top": [
+              "cube",
+              "cube_2"
+            ],
+            "moved_by": {
+              "cube_2": [
+                -2,
+                0,
+                0
+              ],
+              "cube": [
+                -2,
+                0,
+                0
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Taşıma ilişkisi: araç üstündeki yükü götürür",
+      "steps": [
+        {
+          "command": "Kırmızı küpü kamyonetin üstüne koy",
+          "expected_type": "action",
+          "expected_tools": [
+            "place_on"
+          ],
+          "apply": true,
+          "check": {
+            "on_top": [
+              "cube",
+              "electric_truck"
+            ]
+          }
+        },
+        {
+          "command": "Aracı kahverengi kapıya ilerlet",
+          "expected_type": "action",
+          "expected_tools": [
+            "move_to"
+          ],
+          "expected_targets": [
+            "cube",
+            "electric_truck"
+          ],
+          "apply": true,
+          "check": {
+            "on_top": [
+              "cube",
+              "electric_truck"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Toplu geri dönüş: istif + masa + sıralama",
+      "steps": [
+        {
+          "command": "Kırmızı küpü beyaz masanın üstüne koy",
+          "expected_type": "action",
+          "expected_tools": [
+            "place_on"
+          ],
+          "apply": true
+        },
+        {
+          "command": "Yeşil küreyi kırmızı küpün üstüne koy",
+          "expected_type": "action",
+          "expected_tools": [
+            "place_on"
+          ],
+          "apply": true,
+          "check": {
+            "on_top": [
+              "sphere",
+              "cube"
+            ]
+          }
+        },
+        {
+          "command": "Tüm nesneleri başlangıç konumlarına döndür",
+          "expected_type": "partial",
+          "apply": true,
+          "check": {
+            "at_initial": [
+              "cube",
+              "sphere"
+            ]
+          }
+        },
+        {
+          "command": "Tüm nesneler başlangıç konumunda mı?",
+          "expected_type": "info",
+          "expected_tools": [
+            "get_status"
+          ]
+        }
+      ]
+    }
+  ],
+  "partial_commands": [
+    {
+      "id": 1,
+      "command": "Beyaz masayı 3 birim sağa kaydır ve sarı silindiri 2 birim yukarı kaldır",
+      "expected_type": "partial",
+      "expected_targets": [
+        "cylinder"
+      ]
+    },
+    {
+      "id": 2,
+      "command": "Kamyoneti havaya kaldır ve yeşil küreyi 3 birim ileri al",
+      "expected_type": "partial",
+      "expected_targets": [
+        "sphere"
+      ]
+    }
+  ],
+  "reroute_commands": [
+    {
+      "id": 1,
+      "command": "Yeşil küreyi 4 birim sağa kaydır",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_object"
+      ],
+      "expect_reroute": true,
+      "check": {
+        "moved_by": {
+          "sphere": [
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "command": "Aracı sarı kapıya ilerlet",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_to"
+      ],
+      "expect_reroute": true
+    }
+  ],
+  "advanced_commands": [
+    {
+      "id": 1,
+      "command": "Kırmızı küp ile mavi küpün yerini değiştir",
+      "expected_type": "action",
+      "expected_tools": [
+        "swap_positions"
+      ],
+      "expected_targets": [
+        "cube",
+        "cube_2"
+      ]
+    },
+    {
+      "id": 2,
+      "command": "Yeşil küreyi mavi küpün altına yerleştir",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 3,
+      "command": "Sarı silindiri 2 birim aşağı indir",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 4,
+      "command": "Aracı kırmızı küp ile yer değiştir",
+      "expected_type": "action",
+      "expected_tools": [
+        "swap_positions"
+      ]
+    },
+    {
+      "id": 5,
+      "command": "Sarı silindiri kırmızı küp ile mavi küpün ortasına koy",
+      "expected_type": "action",
+      "expected_tools": [
+        "place_between"
+      ],
+      "expected_targets": [
+        "cylinder"
+      ]
+    },
+    {
+      "id": 6,
+      "command": "Yeşil küreyi mavi küpün 5 birim ilerisine götür",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_next_to"
+      ],
+      "expected_targets": [
+        "sphere"
+      ]
+    },
+    {
+      "id": 7,
+      "command": "Yeşil küreyi 5 santim aşağı indir",
+      "expected_type": "reject_command"
+    },
+    {
+      "id": 8,
+      "command": "Silindiri 2 küpün arasına yerleştir",
+      "expected_type": "action",
+      "expected_tools": [
+        "place_between"
+      ],
+      "expected_targets": [
+        "cylinder"
+      ]
+    }
+  ],
+  "status_commands": [
+    {
+      "id": 1,
+      "command": "Tüm nesneler başlangıç konumunda mı?",
+      "expected_type": "info",
+      "expected_tools": [
+        "get_status"
       ]
     }
   ]
