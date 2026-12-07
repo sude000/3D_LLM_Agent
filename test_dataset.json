@@ -88,7 +88,7 @@
     },
     {
       "id": 6,
-      "command": "Kamyoneti beyaz masanın sağına park et",
+      "command": "Kamyoneti beyaz masanın önüne park et",
       "expected_type": "action",
       "expected_tools": [
         "move_next_to"
@@ -143,13 +143,13 @@
     },
     {
       "id": 10,
-      "command": "chair_1'i 2 birim geri çek",
+      "command": "chair_2'yi 2 birim sola çek",
       "expected_type": "action",
       "expected_tools": [
         "move_object"
       ],
       "expected_targets": [
-        "chair_1"
+        "chair_2"
       ]
     },
     {
@@ -210,6 +210,11 @@
     {
       "id": 9,
       "command": "Küpü masaya koy",
+      "expected_type": "ask_user"
+    },
+    {
+      "id": 10,
+      "command": "Yuvarlak masayı ve sandalye 2'yi oynat",
       "expected_type": "ask_user"
     }
   ],
@@ -273,21 +278,33 @@
   "collision_commands": [
     {
       "id": 1,
-      "command": "Yeşil küreyi 3 birim sağa kaydır",
+      "command": "Kırmızı küpü 4 birim sağa kaydır",
       "expected_type": "collision",
-      "note": "Hedef konum kırmızı küpün tam üstü: hedef dolu, rota yok."
+      "note": "Hedef konum mavi küpün tam yeri: hedef dolu, rota yok."
     },
     {
       "id": 2,
-      "command": "Kırmızı küpü 3 birim sola kaydır",
+      "command": "Yeşil küreyi 6 birim geri al",
       "expected_type": "collision",
-      "note": "Hedef konum yeşil kürenin tam yeri: hedef dolu, rota yok."
+      "note": "Hedef konum sarı silindirin tam yeri: hedef dolu."
     },
     {
       "id": 3,
-      "command": "Mavi küpü 1 birim sağa ve 2.5 birim ileri al",
+      "command": "Mavi küpü 4 birim sola kaydır",
       "expected_type": "collision",
-      "note": "Hedef konum sarı silindirin içi: hedef dolu (tek ya da iki çağrı olarak üretilse de)."
+      "note": "Hedef konum kırmızı küpün tam yeri: hedef dolu."
+    },
+    {
+      "id": 4,
+      "command": "chair_1'i 2 birim geri çek",
+      "expected_type": "collision",
+      "note": "Sandalye beyaz masanın içine girer: hedef dolu."
+    },
+    {
+      "id": 5,
+      "command": "Aracı kırmızı küp ile yer değiştir",
+      "expected_type": "collision",
+      "note": "Araç (5,3 birim) ile beyaz masa/yeşil küre arasındaki koridor yalnızca ~0,25 birim boşluklu: güvenli rota bulunamaz."
     }
   ],
   "dialogues": [
@@ -463,7 +480,7 @@
     },
     {
       "id": 6,
-      "name": "Toplu geri dönüş: istif + masa + sıralama",
+      "name": "Toplu geri dönüş: istif + masa + sıralama (zaten başlangıçtakiler engel olmaz)",
       "steps": [
         {
           "command": "Kırmızı küpü beyaz masanın üstüne koy",
@@ -489,7 +506,7 @@
         },
         {
           "command": "Tüm nesneleri başlangıç konumlarına döndür",
-          "expected_type": "partial",
+          "expected_type": "action",
           "apply": true,
           "check": {
             "at_initial": [
@@ -529,7 +546,7 @@
   "reroute_commands": [
     {
       "id": 1,
-      "command": "Yeşil küreyi 4 birim sağa kaydır",
+      "command": "Kırmızı küpü 8 birim sağa kaydır",
       "expected_type": "action",
       "expected_tools": [
         "move_object"
@@ -537,10 +554,28 @@
       "expect_reroute": true,
       "check": {
         "moved_by": {
-          "sphere": [
-            4,
+          "cube": [
+            8,
             0,
             0
+          ]
+        }
+      }
+    },
+    {
+      "id": 3,
+      "command": "Sarı silindiri 8 birim ileri al",
+      "expected_type": "action",
+      "expected_tools": [
+        "move_object"
+      ],
+      "expect_reroute": true,
+      "check": {
+        "moved_by": {
+          "cylinder": [
+            0,
+            0,
+            8
           ]
         }
       }
@@ -580,7 +615,7 @@
     },
     {
       "id": 4,
-      "command": "Aracı kırmızı küp ile yer değiştir",
+      "command": "Aracı yeşil küre ile yer değiştir",
       "expected_type": "action",
       "expected_tools": [
         "swap_positions"

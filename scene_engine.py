@@ -635,7 +635,8 @@ def plan_safe_actions(
 
     report2 = check_action_collisions(new_actions, scene_objects, initial_positions)
     still = set(report2["unsafe_targets"])
-    failed = sorted(set(failed) | still)
+    # Başka bir birimin rotası sorunu çözdüyse, önceden "başarısız" işaretlenenler listeden düşer
+    failed = sorted((set(failed) & still) | still)
     return {"actions": new_actions, "report": report2, "notes": notes, "failed": failed}
 
 

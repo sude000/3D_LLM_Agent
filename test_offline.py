@@ -19,7 +19,7 @@ from scene_engine import (
 from output_guard import WORKSPACE_BOUNDS, FLOOR_Y
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(HERE, "mock_scene.json"), "r", encoding="utf-8") as f:
+with open(os.path.join(HERE, "test_scene.json"), "r", encoding="utf-8") as f:
     BASE_SCENE = json.load(f)
 
 
@@ -702,6 +702,59 @@ def test_move_to_finds_free_stop_when_ideal_spot_is_occupied():
     plan = plan_safe_actions(res["actions"], scene["objects"], mem.initial, WORKSPACE_BOUNDS, FLOOR_Y)
     assert not plan["report"]["has_collision"] and not plan["failed"], plan
     assert all(abs(a["pos"][1]) < 1e-6 for a in plan["actions"])   # araç havalanmaz
+
+
+# ------------------------------------------------------------ v6: ikinci log turu
+def test_batch_restore_ignores_already_home_objects():
+    scene, mem = fresh()
+    apply_actions_to_scene(scene["objects"], [{"action": "move", "target": "cube", "pos": [1.0, 0.0, 0.0]}])
+    names = ["cube", "sphere", "cylinder", "cube_2", "chair_1"]
+    ok, res, err = resolve(scene, mem, *[call("restore_position", target=n, mode="initial") for n in names])
+    assert ok and res["type"] == "action" and not res.get("skipped"), res   # "mümkün olanla devam" onayı gerekmez
+    assert {a["target"] for a in res["actions"]} == {"cube"}
+
+
+def test_batch_restore_all_home_is_single_rejection():
+    scene, mem = fresh()
+    ok, res, _ = resolve(scene, mem, *[call("restore_position", target=n, mode="initial") for n in ("cube", "sphere")])
+    assert ok and res["type"] == "reject_command" and "hepsi zaten" in res["reason"], res
+
+
+def test_real_rejection_still_triggers_partial_even_with_noops():
+    scene, mem = fresh()
+    ok, res, _ = resolve(scene, mem,
+                         call("move_object", target="white_table", dx=3, dy=0, dz=0),
+                         call("restore_position", target="cube", mode="initial"),
+                         call("move_object", target="cylinder", dx=0, dy=2, dz=0))
+    assert ok and res["type"] == "action" and len(res["skipped"]) == 1, res   # yalnızca gerçek red listelenir
+
+
+def test_question_plus_rejection_keeps_the_question():
+    scene, mem = fresh()
+    ok, res, _ = resolve(scene, mem,
+                         call("reject_command", reason="Yuvarlak masa sabit."),
+                         call("ask_clarification", question="Sandalyeyi nasıl oynatayım?"))
+    assert ok and res["type"] == "ask_user" and "Sandalyeyi" in res["question"] and "Yuvarlak masa" in res["question"], res
+
+
+def test_place_between_same_position_refs_explained():
+    scene, mem = fresh()
+    ok, res, _ = resolve(scene, mem, call("place_between", target="cylinder", reference_a="sphere", reference_b="sphere:initial"))
+    assert res["type"] == "reject_command" and "aynı konumda" in res["reason"], res
+
+
+def test_planner_failed_list_only_contains_still_unsafe():
+    scene, mem = fresh()
+    ok, res, _ = resolve(scene, mem, call("swap_positions", object_a="electric_truck", object_b="cube"))
+    plan = plan_safe_actions(res["actions"], scene["objects"], mem.initial, WORKSPACE_BOUNDS, FLOOR_Y)
+    assert not plan["report"]["has_collision"] and plan["failed"] == [], plan["failed"]
+
+
+def test_stt_normalizes_unit_heard_as_suffix():
+    from stt_adapter import normalize_turkish_text as n
+    assert n("kırmızı küpü 21'in sağa kaydır") == "kırmızı küpü 21 birim sağa kaydır"
+    assert n("kırmızı küpü bir önceki konumuna geri al") == "kırmızı küpü bir önceki konumuna geri al"
+    assert n("chair_1'i 2 birim geri çek") == "chair_1'i 2 birim geri çek"
 
 
 TESTS = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]

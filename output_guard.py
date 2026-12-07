@@ -656,7 +656,7 @@ def _resolve_single_call(
         final_dy = round(s_max_y - t_min_y, 3)
 
         if abs(dx) < 1e-3 and abs(dz) < 1e-3 and abs(final_dy) < 1e-3:
-            return "reject_command", [], f"'{t_name}' zaten '{s_name}' nesnesinin üstünde bulunuyor."
+            return "noop", [], f"'{t_name}' zaten '{s_name}' nesnesinin üstünde bulunuyor."
 
         # 3 aşamalı güvenli yörünge: kaldır -> yüzey hizasına taşı -> indir
         safe_top_y = max(t_max_y, s_max_y + t_size[1]) + LIFT_CLEARANCE
@@ -697,7 +697,7 @@ def _resolve_single_call(
         vx, vz = l_center[0] - t_center[0], l_center[2] - t_center[2]
         dist_xz = math.hypot(vx, vz)
         if dist_xz < 1e-4:
-            return "reject_command", [], f"'{t_name}' zaten '{l_name}' ile aynı yatay konumda."
+            return "noop", [], f"'{t_name}' zaten '{l_name}' ile aynı yatay konumda."
 
         ux, uz = vx / dist_xz, vz / dist_xz
         # Yön boyunca iki kutunun yarı-genişlik izdüşümleri + güvenlik payı (AABB'ler için temastan hep önce durur)
@@ -705,7 +705,7 @@ def _resolve_single_call(
         proj_l = abs(ux) * (l_size[0] / 2.0) + abs(uz) * (l_size[2] / 2.0)
         travel = dist_xz - (proj_t + proj_l + stop_dist)
         if travel <= 0.05:
-            return "reject_command", [], f"'{t_name}' zaten '{l_name}' önüne güvenli mesafede yaklaşmış durumda."
+            return "noop", [], f"'{t_name}' zaten '{l_name}' önüne güvenli mesafede yaklaşmış durumda."
 
         # İdeal durma noktası başka bir nesne tarafından doluysa (ör. yolda duran küp), landmark'ın önünde boş bir
         # nokta ara: önce yanlara, sonra biraz geriye kaydır. (Hedef dolu olursa rota planlayıcı hiç rota arayamaz.)
@@ -801,7 +801,7 @@ def _resolve_single_call(
         label = f"{r_name} yanına" + (f" (engel nedeniyle {round(extra, 1)} birim uzağa)" if extra > 1e-6 else "")
         steps = _two_phase(t_name, dx, dy, dz, label)
         if not steps:
-            return "reject_command", [], f"'{t_name}' zaten '{r_name}' nesnesinin yanında."
+            return "noop", [], f"'{t_name}' zaten '{r_name}' nesnesinin yanında."
         return "action", steps, ""
 
     # ---------------- place_between ----------------
@@ -819,6 +819,11 @@ def _resolve_single_call(
             return "reject_command", [], f"'{tn}' sabit bir nesnedir ve hareket ettirilemez."
         if tn in (ga[0], gb[0]) or tn.lower() in (_norm(args.get("reference_a")), _norm(args.get("reference_b"))):
             return "reject_command", [], f"'{tn}' kendisine göre ortalanamaz."
+        if math.dist(ga[1], gb[1]) < 0.05:
+            return "reject_command", [], (
+                f"{ga[0]} ile {gb[0]} aynı konumda; aralarında bir yol/orta nokta yok "
+                f"(nesne zaten başlangıç konumunda olabilir)."
+            )
         t_center, t_size = get_obj_geom(t_obj)
         mx, mz = (ga[1][0] + gb[1][0]) / 2.0, (ga[1][2] + gb[1][2]) / 2.0
         ceiling = min(ga[1][1] - ga[2][1] / 2.0, gb[1][1] - gb[2][1] / 2.0) + 0.05
@@ -837,7 +842,7 @@ def _resolve_single_call(
         dx, dz = round(mx - t_center[0], 3), round(mz - t_center[2], 3)
         steps = _two_phase(tn, dx, dy, dz, f"{ga[0]} ile {gb[0]} arasına")
         if not steps:
-            return "reject_command", [], f"'{tn}' zaten bu iki nesnenin tam ortasında."
+            return "noop", [], f"'{tn}' zaten bu iki nesnenin tam ortasında."
         return "action", steps, ""
 
     # ---------------- get_status ----------------
@@ -950,7 +955,7 @@ def _resolve_single_call(
         if abs(dx) > 1e-3 or abs(dz) > 1e-3:
             steps += _move(tn, [dx, 0.0, dz], f"{rn} altına kaydır")
         if not steps:
-            return "reject_command", [], f"'{tn}' zaten '{rn}' nesnesinin altında."
+            return "noop", [], f"'{tn}' zaten '{rn}' nesnesinin altında."
         return "action", steps, ""
 
     # ---------------- restore_position ----------------
@@ -978,7 +983,7 @@ def _resolve_single_call(
         dx, dy, dz = (round(dest[i] - cur[i], 3) for i in range(3))
         if max(abs(dx), abs(dy), abs(dz)) < 1e-3:
             where = "başlangıç konumunda" if mode == "initial" else "önceki konumunda"
-            return "reject_command", [], f"'{name}' zaten {where}."
+            return "noop", [], f"'{name}' zaten {where}."
         if obj.get("kind") == "vehicle":
             dy = 0.0
 
@@ -1026,6 +1031,7 @@ def resolve_and_validate_function_calls(
 
     merged_actions: list[dict] = []
     info_messages: list[str] = []
+    noop_messages: list[str] = []
     call_summaries: list[str] = []
     ask_messages: list[str] = []
     reject_reasons: list[str] = []
@@ -1048,12 +1054,24 @@ def resolve_and_validate_function_calls(
             skipped.append(f"🤔 {msg}")
         elif status == "info":
             info_messages.append(msg)
+        elif status == "noop":
+            noop_messages.append(msg)   # zaten istenen durumda: toplu komutta kullanıcıdan onay istemeye değmez
         elif status == "action":
             # Üstteki nesneleri taşıyıcıyla birlikte götür; çalışma sahnesi de burada güncellenir
             # (sonraki çağrılar güncel konumu görsün)
             merged_actions.extend(_attach_riders(resolved, scene_map, working_scene, lambda: next(group_counter)))
 
-    if info_messages and not merged_actions and not reject_reasons and not ask_messages:
+    if noop_messages and not (merged_actions or reject_reasons or ask_messages or info_messages):
+        # Hiçbir iş yapılmadı: tek çağrıda özgün mesaj, çoklu çağrıda tek özet
+        reject_reasons.append(noop_messages[0] if len(noop_messages) == 1
+                              else "Belirtilen nesnelerin hepsi zaten istenen konumda; yapılacak bir şey yok.")
+    if ask_messages and not merged_actions and not info_messages:
+        # Soru + red birlikte: reddedilen kısmı da kullanıcıya bildir ama soruyu kaybetme
+        q = " ".join(ask_messages)
+        if reject_reasons:
+            q += " (Not: " + " ".join(reject_reasons) + ")"
+        candidate = {"type": "ask_user", "question": q, "tool_calls_summary": call_summaries}
+    elif info_messages and not merged_actions and not reject_reasons and not ask_messages:
         candidate = {"type": "info", "message": " ".join(info_messages), "tool_calls_summary": call_summaries}
     elif merged_actions and (reject_reasons or ask_messages):
         # KISMİ UYGULAMA: uygulanabilir eylemler korunur, uygulanamayanlar 'skipped' olarak bildirilir
@@ -1169,6 +1187,8 @@ ARAÇ SEÇİM KURALLARI:
    - Sınır aşan miktarlar (tek adımda ±{MAX_SINGLE_STEP_OFFSET} birimden fazla).
 8. ÇOKLU KOMUT: Aynı cümlede birden fazla bağımsız eylem varsa ilgili araçları AYNI turda birlikte çağır.
    Biri uygulanamasa bile diğerleri için araç çağırmaya devam et; uygulanabilir olanlar yine yürütülür.
+   ASLA yalnızca reddetme: "masayı ve sandalyeyi oynat" -> masa için reject_command(sabit) VE sandalye için de bir çağrı yap
+   (yön/miktar yoksa ask_clarification). Her parça için ayrı bir araç çağrısı olmalı.
    "Tüm nesneleri başlangıç konumuna getir" gibi komutlarda her nesne için ayrı restore_position çağır.
 9. ZEMİN: Nesneler zeminin altına indirilemez (zemin y={FLOOR_Y}). Çarpışma ve rota sorunlarını (dolanma, üstten aşırma) sen çözme; Python çözer.
 """.strip()

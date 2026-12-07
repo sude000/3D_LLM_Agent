@@ -39,7 +39,7 @@ from stt_adapter import normalize_turkish_text, transcribe_audio
 # KONFİGÜRASYON
 # ---------------------------------------------------------
 # API anahtarını KODA YAZMAYIN (repo herkese açık). Ortam değişkeni kullanın.
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "BURAYA_GEMINI_API_KEY").strip()
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "GEMINI_API_KEY").strip()
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
@@ -74,6 +74,31 @@ def refresh_scene_warnings(objects: list) -> None:
     SCENE_WARNINGS = scene_warnings(objects, FLOOR_Y)
     for w in SCENE_WARNINGS:
         print(f"[Sahne Uyarısı] {w}")
+
+
+SCENE_REFRESH_TIMEOUT = 3.0    # Unity'den güncel sahne beklenirken en fazla bekleme (sn)
+
+
+def refresh_scene_from_unity() -> bool:
+    """
+    Komut işlenmeden ÖNCE Unity'den güncel sahne durumunu ister. Kullanıcı nesneleri Unity editöründe elle
+    oynatmış olabilir; Python eski konumlarla plan yaparsa çarpışma/rota hesabı gerçeği yansıtmaz.
+    """
+    if not is_unity_connected():
+        return False
+    SCENE_SYNC.clear()
+    try:
+        fut = asyncio.run_coroutine_threadsafe(
+            ACTIVE_WEBSOCKET.send(json.dumps({"type": "request_scene_state"})), WS_LOOP
+        )
+        fut.result(timeout=2.0)
+    except Exception as e:  # noqa: BLE001
+        print(f"[WebSocket] Sahne isteği gönderilemedi: {e}")
+        return False
+    got = SCENE_SYNC.wait(timeout=SCENE_REFRESH_TIMEOUT)
+    if not got:
+        print("[WebSocket] UYARI: Unity güncel sahne durumunu zamanında göndermedi; son bilinen sahne kullanılıyor.")
+    return got
 
 
 def is_unity_connected() -> bool:
@@ -301,6 +326,7 @@ NO_DEFAULT = "❌ Hayır, iptal et"
 def execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tuple[str, bool, str, str]:
     """Dönüş: (sohbet_mesajı, onay_bekleniyor_mu, evet_etiketi, hayır_etiketi)"""
     global PENDING_DECISION
+    refresh_scene_from_unity()   # elle yapılan Unity değişiklikleri planlamadan önce Python'a yansısın
     parsed = ask_gemini(normalized_command)
     res_type = parsed.get("type")
     tool_calls = parsed.get("tool_calls_summary", [])
@@ -498,7 +524,9 @@ def handle_audio_submit(audio_path: str, history: list):
             return _ui(history, False, clear_text=False, clear_audio=True)
 
         reply, needs_confirm, yes_lbl, no_lbl = execute_agent_pipeline(result_text, "Sesli Girdi")
-        history.append({"role": "user", "content": f"🎙️ *(Sesli Komut - Whisper)*: **`{result_text}`**"})
+        raw = (stt_adapter.LAST_RAW_TRANSCRIPT or "").strip()
+        raw_note = f"\n*(Whisper ham çıktısı: `{raw}`)*" if raw and stt_adapter.turkish_lower(raw).strip(' .,!?') != result_text.lower() else ""
+        history.append({"role": "user", "content": f"🎙️ *(Sesli Komut - Whisper)*: **`{result_text}`**{raw_note}"})
         history.append({"role": "assistant", "content": reply})
         return _ui(history, needs_confirm, yes_lbl, no_lbl, clear_text=False, clear_audio=True)
 

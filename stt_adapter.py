@@ -21,6 +21,7 @@ except Exception as e:
     print(f"[STT Adaptörü Uyarı] ffmpeg ayarlanırken uyarı: {e}")
 
 _whisper_model = None
+LAST_RAW_TRANSCRIPT = ""   # son Whisper ham çıktısı (normalizasyondan önce); arayüz hata ayıklama için gösterir
 # Başlangıç değeri gerçek kuruluma göre belirlenir (önceden koşulsuz True idi: Whisper kurulu olmasa bile
 # arayüz "Aktif" gösteriyordu). Model ilk sesli komutta yüklenir; yükleme başarısız olursa False olur.
 WHISPER_AVAILABLE = (
@@ -141,6 +142,8 @@ def normalize_turkish_text(raw_text: str) -> str:
     cleaned = re.sub(r"\b1\s*im\b", "birim", cleaned)
     cleaned = re.sub(r"\b(\d+)\s+1\b", r"\1 birim", cleaned)
     cleaned = re.sub(r"\b(\d+)\s+1\s+(sağa|sola|yukarı|aşağı|ileri|geri)\b", r"\1 birim \2", cleaned)
+    # "21'in sağa", "5 'e ileri": 'birim' sözcüğü ek gibi duyulmuş (STT)
+    cleaned = re.sub(r"\b(\d+)(?:\s*'\s*(?:in|ın|un|ün|i|ı|u|ü)|\s+(?:in|ın|un|ün))\s+(sağa|sola|yukarı|aşağı|ileri|geri)\b", r"\1 birim \2", cleaned)
 
     # 4. Sık görülen Türkçe STT nesne/fiil fonetik hatalarını düzelt
     phonetic_fixes = {
@@ -186,7 +189,9 @@ def transcribe_audio(audio_filepath: str) -> tuple[bool, str]:
             condition_on_previous_text=False,  # bir pencerenin hatası sonrakine taşınmasın
             fp16=False
         )
+        global LAST_RAW_TRANSCRIPT
         raw_transcript = result.get("text", "").strip()
+        LAST_RAW_TRANSCRIPT = raw_transcript
         print(f"[STT Ham Çıktı] '{raw_transcript}'")
 
         if not raw_transcript:

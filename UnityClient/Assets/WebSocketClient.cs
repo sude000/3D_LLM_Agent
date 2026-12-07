@@ -97,6 +97,10 @@ public class WebSocketClient : MonoBehaviour
     [Min(1f)] public float maxTotalDuration = 8f;       // sn
     [Min(0f)] public float pauseBetweenSteps = 0.05f;   // sn
 
+    [Header("Otomatik Senkron")]
+    [Tooltip("Sahnede (ör. editörde elle) bir þey deðiþirse yeni durumu Python'a kendiliðinden gönderir. 0 = kapalý.")]
+    [Min(0f)] public float autoSyncSeconds = 1f;
+
     [Header("Renk Tespiti")]
     [Tooltip("Otomatik tespit yanlýþsa nesne adýna göre rengi elle belirleyin (ör. round_table -> kahverengi).")]
     public List<ColorOverride> colorOverrides = new List<ColorOverride>();
@@ -105,6 +109,8 @@ public class WebSocketClient : MonoBehaviour
     private bool isQuitting;
     private bool sendStateRequested;
     private bool isExecuting;
+    private float nextAutoSync;
+    private string lastStateJson;
 
     private readonly Queue<string> incoming = new Queue<string>();
     private readonly object queueLock = new object();
@@ -147,6 +153,20 @@ public class WebSocketClient : MonoBehaviour
                 if (incoming.Count > 0) next = incoming.Dequeue();
             }
             if (next != null) StartCoroutine(ExecuteMessage(next));
+        }
+
+        // Elle yapýlan deðiþiklikleri (editörde sürükleme vb.) fark et ve Python'a bildir.
+        // Paket kuyruktan alýndýktan SONRA kontrol edilir: eylem paketiyle ayný karede eski durum göndermez.
+        // Hareket sürerken ve deðiþiklik yoksa göndermez (Python'un eylem sonrasý bekleme mantýðýný bozmaz).
+        if (autoSyncSeconds > 0f && IsOpen && !isExecuting && Time.unscaledTime >= nextAutoSync)
+        {
+            nextAutoSync = Time.unscaledTime + autoSyncSeconds;
+            string json = GetSceneStateJson();
+            if (json != lastStateJson)
+            {
+                lastStateJson = json;
+                _ = SendTextSafe(json);
+            }
         }
     }
 
@@ -232,6 +252,7 @@ public class WebSocketClient : MonoBehaviour
     private async Task SendSceneStateAsync()
     {
         string json = GetSceneStateJson();   // Unity API: ana thread'de üretilir
+        lastStateJson = json;
         await SendTextSafe(json);
         Debug.Log("[Unity] Sahne durumu Python'a gönderildi: " + json);
     }
@@ -256,6 +277,14 @@ public class WebSocketClient : MonoBehaviour
         {
             result.ok = false;
             result.message = "JSON ayrýþtýrýlamadý: " + ex.Message;
+        }
+
+        // Python komuttan önce güncel sahneyi ister
+        if (data != null && data.type == "request_scene_state")
+        {
+            sendStateRequested = true;
+            isExecuting = false;
+            yield break;
         }
 
         if (data != null && data.actions != null && data.actions.Count > 0)
