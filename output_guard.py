@@ -12,10 +12,12 @@ başlangıç/önceki konuma dönüş gibi tüm aritmetik Python'da (burada) yap�
 """
 from __future__ import annotations
 
+import copy
 import json
 import math
 import os
 import time
+from types import SimpleNamespace
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
@@ -185,9 +187,10 @@ TOOL_SPECS: list[dict] = [
         ),
         "parameters": _obj(
             {
-                "topic": {"type": "STRING", "enum": ["initial", "positions"],
-                          "description": "initial=başlangıç konumunda mı, positions=konumları listele."},
-                "target": {"type": "STRING", "description": "Tek bir nesne sorulduysa adı (isteğe bağlı)."},
+                "topic": {"type": "STRING", "enum": ["initial", "positions", "on_top"],
+                          "description": "initial=başlangıç konumunda mı, positions=konumları listele, "
+                                         "on_top=target nesnesinin/masanın ÜSTÜNDE ne var (target zorunlu)."},
+                "target": {"type": "STRING", "description": "Tek bir nesne sorulduysa adı (on_top için üstü sorulan nesne/masa)."},
             },
             ["topic"],
         ),
@@ -481,17 +484,56 @@ def _order_restores(function_calls: list, scene_map: dict[str, dict], memory: di
             if (abs((cj[1] - sj[1] / 2.0) - (ci[1] + si[1] / 2.0)) <= RIDER_CONTACT_TOL
                     and abs(cj[0] - ci[0]) < si[0] / 2.0 and abs(cj[2] - ci[2]) < si[2] / 2.0):
                 before[i].add(j)        # j, i'nin üstünde duruyor -> üstteki önce (yük taşıyıcıyla sürüklenmesin)
-    done, order = set(), []
-    while len(order) < len(idx):
+    done, order = set(), []          # order: çağrı indeksi veya ("swap", i, j) kaydı
+    while len(done) < len(idx):
         ready = [j for j in idx if j not in done and before[j] <= done]
         if not ready:
-            ready = [j for j in idx if j not in done][:1]   # döngü: özgün sıra
+            # Döngü. En yaygın olanı ikili döngüdür: iki nesne birbirinin başlangıç yerinde duruyor (ör. daha önce
+            # yer değiştirilmişler). Hiçbiri ötekinden önce gidemez; bu yüzden ikisi yer değiştirme olarak çözülür.
+            remaining = [j for j in idx if j not in done]
+            pair = next(((i, j) for i in remaining for j in remaining
+                         if i < j and i in before[j] and j in before[i]), None)
+            if pair is not None:
+                a = _find_obj(scene_map, (function_calls[pair[0]].args or {}).get("target"))
+                b = _find_obj(scene_map, (function_calls[pair[1]].args or {}).get("target"))
+                if a is not None and b is not None:
+                    st, _, _ = _resolve_single_call(
+                        "swap_positions", {"object_a": a["name"], "object_b": b["name"]},
+                        copy.deepcopy(scene_map), memory,
+                    )
+                    if st == "action":
+                        done.update(pair)
+                        order.append(("swap", pair[0], pair[1]))
+                        continue
+            ready = remaining[:1]    # çözülemeyen döngü: özgün sıra (planlayıcı çarpışmayı bildirir)
         done.add(ready[0])
         order.append(ready[0])
+
+    seq: list = []
+    for item in order:
+        if isinstance(item, tuple):
+            _, i, j = item
+            ta = function_calls[i].args.get("target")
+            tb = function_calls[j].args.get("target")
+            # Önce yer değiştir, ardından (kalan küçük sapmayı gidermek için) ikisini de başlangıca döndür
+            seq += [SimpleNamespace(name="swap_positions", args={"object_a": ta, "object_b": tb}),
+                    function_calls[i], function_calls[j]]
+        else:
+            seq.append(function_calls[item])
     out = list(function_calls)
-    for slot, src in zip(idx, order):
-        out[slot] = function_calls[src]
-    return out
+    if len(seq) == len(idx):
+        for slot, call_ in zip(idx, seq):
+            out[slot] = call_
+        return out
+    # Çağrı sayısı arttı: tüm geri dönüş çağrıları ilk geri dönüş çağrısının yerine sırayla yerleştirilir
+    idx_set = set(idx)
+    result: list = []
+    for k, call_ in enumerate(function_calls):
+        if k == idx[0]:
+            result.extend(seq)
+        elif k not in idx_set:
+            result.append(call_)
+    return result
 
 
 RIDER_CONTACT_TOL = 0.03   # üstteki nesnenin tabanı ile taşıyıcının üst yüzeyi arasındaki temas payı
@@ -655,7 +697,11 @@ def _resolve_single_call(
         dz = round(spot[1] - t_center[2], 3)
         final_dy = round(s_max_y - t_min_y, 3)
 
-        if abs(dx) < 1e-3 and abs(dz) < 1e-3 and abs(final_dy) < 1e-3:
+        # Zaten yüzeyin üstünde duruyorsa (taban teması ~2 cm içinde ve merkez yüzeyin ayak izi içinde) tekrar
+        # kaldırıp indirmenin anlamı yok; Unity yerleşiminde ~1 mm sapma olması normaldir.
+        on_footprint = (abs(t_center[0] - s_center[0]) < s_size[0] / 2.0
+                        and abs(t_center[2] - s_center[2]) < s_size[2] / 2.0)
+        if abs(final_dy) < 0.02 and (on_footprint or (abs(dx) < 1e-2 and abs(dz) < 1e-2)):
             return "noop", [], f"'{t_name}' zaten '{s_name}' nesnesinin üstünde bulunuyor."
 
         # 3 aşamalı güvenli yörünge: kaldır -> yüzey hizasına taşı -> indir
@@ -851,6 +897,14 @@ def _resolve_single_call(
         init = memory.get("initial", {})
         one = _find_obj(scene_map, args.get("target")) if args.get("target") else None
         objs = [one] if one else [o for o in scene_map.values() if o.get("movable", True)]
+        if topic in ("on_top", "ontop", "on"):
+            if one is None:
+                return "error", [], "get_status(topic='on_top') için target (üstü sorulan yüzey/nesne) gerekli; belirsizse ask_clarification çağır."
+            ok_ = _riders_of(one["name"].lower(), scene_map, exclude=set())
+            if not ok_:
+                return "info", [], f"'{one['name']}' üzerinde şu an hiçbir hareketli nesne yok."
+            names = [scene_map[k]["name"] for k in ok_]
+            return "info", [], f"'{one['name']}' üzerinde şu nesneler duruyor: " + ", ".join(names) + "."
         if topic == "positions":
             lines = [f"{o['name']}: {[round(float(v), 2) for v in o.get('position', [])]}" for o in objs]
             return "info", [], "Güncel konumlar -> " + "; ".join(lines)
@@ -1170,8 +1224,15 @@ ARAÇ SEÇİM KURALLARI:
 4e. "X'i Y'nin N birim ilerisine / gerisine / sağına / soluna koy|götür" -> move_next_to(target, reference, side, gap=N)
     (ilerisine=front, gerisine=back, sağına=right, soluna=left; N nesne yüzeyleri arası boşluktur.)
 4f. DURUM SORULARI ("tüm nesneler başlangıç konumunda mı?", "küp nerede?") -> get_status(topic). Cevabı kendin UYDURMA.
-5. "başlangıç konumuna / eski yerine döndür"               -> restore_position(target, mode="initial")
-   "önceki konumuna getir / geri al"                       -> restore_position(target, mode="previous")
+    "Hangi nesneler X'in (masanın / kamyonetin) üstünde?" -> get_status(topic="on_top", target="X"). Birden çok
+    masa varsa ve hangisi belirsizse önce ask_clarification; cevap gelince on_top çağır. ASLA masanın kendi konumunu
+    "üstündeki nesne" diye verme.
+4g. "X'i Y'nin İÇİNE koy" (kamyonetin içine, masanın içine, sandalyenin içine): sahnede nesnelerin iç hacmi/kasası
+    modellenmez, yalnızca dış sınır kutusu vardır. place_on ÇAĞIRMA; reject_command ile gerekçeyi söyle ve
+    ("üstüne koyabilirim" diye) alternatif öner.
+5. "başlangıç konumuna / ilk konumuna / ilk yerine döndür"  -> restore_position(target, mode="initial")
+   "eski yerine / önceki konumuna / önceki yerine al, geri al" -> restore_position(target, mode="previous")
+   ("eski yer" = bir ÖNCEKİ konum; yalnızca "başlangıç / ilk / en baştaki" denirse initial.)
 6. BELİRSİZLİK -> ask_clarification(question):
    - Aynı türden birden fazla nesne var ve kullanıcı hangisi olduğunu ayırt edemiyorsa (ör. iki masa, iki kapı,
      iki sandalye, iki küp). Seçenekleri sorunda say.

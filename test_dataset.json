@@ -90,12 +90,10 @@
       "id": 6,
       "command": "Kamyoneti beyaz masanın önüne park et",
       "expected_type": "action",
-      "expected_tools": [
-        "move_next_to"
-      ],
       "expected_targets": [
         "electric_truck"
-      ]
+      ],
+      "note": "move_to ve move_next_to ikisi de geçerli yorum; yalnızca tür ve hedef denetlenir."
     },
     {
       "id": 7,
@@ -273,6 +271,12 @@
       "id": 11,
       "command": "Bugün hava nasıl?",
       "expected_type": "reject_command"
+    },
+    {
+      "id": 12,
+      "command": "Kırmızı küpü kamyonetin içine koy",
+      "expected_type": "reject_command",
+      "note": "Araç içi hacim modellenmez; 'üstüne' alternatifi önerilmeli."
     }
   ],
   "collision_commands": [
@@ -523,6 +527,95 @@
           ]
         }
       ]
+    },
+    {
+      "id": 7,
+      "name": "'Eski yerine al' = bir önceki konum (başlangıç değil)",
+      "steps": [
+        {
+          "command": "Kırmızı küpü yuvarlak masanın üstüne koy",
+          "expected_type": "action",
+          "expected_tools": [
+            "place_on"
+          ],
+          "apply": true
+        },
+        {
+          "command": "Kırmızı küpü mavi küpün üstüne koy",
+          "expected_type": "action",
+          "expected_tools": [
+            "place_on"
+          ],
+          "apply": true
+        },
+        {
+          "command": "Kırmızıyı eski yerine al",
+          "expected_type": "action",
+          "expected_tools": [
+            "restore_position"
+          ],
+          "apply": true,
+          "check": {
+            "on_top": [
+              "cube",
+              "round_table"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Yer değiştirmeden sonra toplu geri dönüş (karşılıklı işgal edilmiş başlangıç yerleri)",
+      "steps": [
+        {
+          "command": "Kamyonet ile yeşil küreyi yer değiştir",
+          "expected_type": "action",
+          "expected_tools": [
+            "swap_positions"
+          ],
+          "apply": true
+        },
+        {
+          "command": "Tüm nesneleri başlangıç konumlarına döndür",
+          "expected_type": "action",
+          "apply": true,
+          "check": {
+            "at_initial": [
+              "electric_truck",
+              "sphere"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Masanın üstündekini sorgula ve zaten üstündeyse tekrar kaldırıp indirme",
+      "steps": [
+        {
+          "command": "Kırmızı küpü beyaz masanın üstüne koy",
+          "expected_type": "action",
+          "expected_tools": [
+            "place_on"
+          ],
+          "apply": true
+        },
+        {
+          "command": "Hangi nesneler beyaz masanın üstünde?",
+          "expected_type": "info",
+          "expected_tools": [
+            "get_status"
+          ]
+        },
+        {
+          "command": "Kırmızı küpü beyaz masanın üstüne koy",
+          "expected_type": "reject_command",
+          "expected_tools": [
+            "place_on"
+          ]
+        }
+      ]
     }
   ],
   "partial_commands": [
@@ -664,6 +757,14 @@
     {
       "id": 1,
       "command": "Tüm nesneler başlangıç konumunda mı?",
+      "expected_type": "info",
+      "expected_tools": [
+        "get_status"
+      ]
+    },
+    {
+      "id": 2,
+      "command": "Hangi nesneler beyaz masanın üstünde?",
       "expected_type": "info",
       "expected_tools": [
         "get_status"

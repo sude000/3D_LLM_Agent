@@ -8,6 +8,7 @@ swept-AABB çarpışma motorunu ve uzamsal belleği doğrular.
 Çalıştırma:   python test_offline.py
 """
 import json
+import math
 import os
 import sys
 from types import SimpleNamespace
@@ -755,6 +756,71 @@ def test_stt_normalizes_unit_heard_as_suffix():
     assert n("kırmızı küpü 21'in sağa kaydır") == "kırmızı küpü 21 birim sağa kaydır"
     assert n("kırmızı küpü bir önceki konumuna geri al") == "kırmızı küpü bir önceki konumuna geri al"
     assert n("chair_1'i 2 birim geri çek") == "chair_1'i 2 birim geri çek"
+
+
+# ------------------------------------------------- canlı test turunda bulunan sorunlar (2. tur)
+def test_restore_all_resolves_two_object_cycle_after_swap():
+    """Kamyonet ile küre yer değiştirmiş; 'hepsini başlangıca döndür' birbirinin yerinde duran ikiliyi çözmeli."""
+    from scene_engine import overlapping_pairs  # noqa: F401  (içe aktarma sağlığı)
+    scene, mem = fresh()
+    ok, res, err = resolve(scene, mem, call("swap_positions", object_a="electric_truck", object_b="sphere"))
+    assert ok and res["type"] == "action", (res, err)
+    plan = plan_safe_actions(res["actions"], scene["objects"], mem.initial, bounds=WORKSPACE_BOUNDS, floor_y=FLOOR_Y, max_step=25.0)
+    assert not plan["report"]["has_collision"]
+    snap = mem.snapshot(plan["actions"], scene["objects"])
+    apply_actions_to_scene(scene["objects"], plan["actions"])
+    mem.commit(snap, set())
+    calls = [call("restore_position", target=o["name"], mode="initial") for o in scene["objects"] if o.get("movable", True)]
+    ok, res, err = resolve(scene, mem, *calls)
+    assert ok and res["type"] == "action", (res, err)
+    plan = plan_safe_actions(res["actions"], scene["objects"], mem.initial, bounds=WORKSPACE_BOUNDS, floor_y=FLOOR_Y, max_step=25.0)
+    assert not plan["report"]["has_collision"], plan["report"]["collisions"]
+    apply_actions_to_scene(scene["objects"], plan["actions"])
+    for o in scene["objects"]:
+        init = mem.initial.get(o["name"].lower())
+        if init is not None:
+            assert math.dist([float(v) for v in o["position"]], init) < 0.05, (o["name"], o["position"], init)
+
+
+def test_get_status_on_top_lists_objects_on_surface():
+    scene, mem = fresh()
+    ok, res, _ = resolve(scene, mem, call("get_status", topic="on_top", target="white_table"))
+    assert ok and res["type"] == "info" and "hiçbir" in res["message"], res
+    ok, res, err = resolve(scene, mem, call("place_on", target="cube", surface="white_table"))
+    assert ok, err
+    apply_actions_to_scene(scene["objects"], res["actions"])
+    ok, res, _ = resolve(scene, mem, call("get_status", topic="on_top", target="white_table"))
+    assert res["type"] == "info" and "cube" in res["message"], res
+    assert "white_table:" not in res["message"]      # masanın kendi konumunu 'üstündeki nesne' diye vermemeli
+
+
+def test_place_on_is_noop_when_already_resting_on_surface():
+    scene, mem = fresh()
+    ok, res, err = resolve(scene, mem, call("place_on", target="cube", surface="round_table"))
+    assert ok, err
+    apply_actions_to_scene(scene["objects"], res["actions"])
+    apply_actions_to_scene(scene["objects"], [{"action": "move", "target": "cube", "pos": [0, -0.001, 0]}])  # Unity ~1 mm sapması
+    ok, res, _ = resolve(scene, mem, call("place_on", target="cube", surface="round_table"))
+    assert res["type"] == "reject_command" and "zaten" in res["reason"], res    # tek çağrıda 'zaten' mesajı
+
+
+def test_overlapping_pairs_detects_hand_embedded_object():
+    from scene_engine import overlapping_pairs
+    scene, _ = fresh()
+    assert not overlapping_pairs(scene["objects"])
+    rt = obj(scene, "round_table")["position"]
+    ch = obj(scene, "chair_2")["position"]
+    apply_actions_to_scene(scene["objects"], [{"action": "move", "target": "chair_2",
+                                               "pos": [rt[0] - ch[0], 0, rt[2] - ch[2]]}])
+    assert frozenset(("chair_2", "round_table")) in overlapping_pairs(scene["objects"])
+
+
+def test_system_prompt_distinguishes_previous_initial_inside_and_on_top():
+    from output_guard import build_system_instruction
+    scene, mem = fresh()
+    txt = build_system_instruction(scene["objects"], mem.as_dict())
+    assert 'eski yerine / önceki konumuna' in txt and 'mode="previous"' in txt
+    assert "İÇİNE" in txt and "on_top" in txt
 
 
 TESTS = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]

@@ -11,6 +11,7 @@ import asyncio
 import json
 import os
 import threading
+import time
 
 import gradio as gr
 import websockets
@@ -31,7 +32,9 @@ from output_guard import (
     generate_validated_response,
     history_turns,
 )
-from scene_engine import SpatialMemory, apply_actions_to_scene, check_action_collisions, plan_safe_actions, scene_warnings
+from scene_engine import (
+    SpatialMemory, apply_actions_to_scene, check_action_collisions, overlapping_pairs, plan_safe_actions, scene_warnings,
+)
 import stt_adapter  # WHISPER_AVAILABLE çalışma anında değişebilir: değeri kopyalamak yerine modülden okunur
 from stt_adapter import normalize_turkish_text, transcribe_audio
 
@@ -39,7 +42,7 @@ from stt_adapter import normalize_turkish_text, transcribe_audio
 # KONFİGÜRASYON
 # ---------------------------------------------------------
 # API anahtarını KODA YAZMAYIN (repo herkese açık). Ortam değişkeni kullanın.
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "GEMINI_API_KEY").strip()
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
@@ -66,6 +69,21 @@ ACK_EVENT = threading.Event()         # Unity action_ack gönderdiğinde set edi
 LAST_ACK: dict | None = None
 LAST_UNITY_RESULT: dict | None = None  # Unity'nin son action_result geri bildirimi
 SCENE_WARNINGS: list[str] = []         # sahne kurulum uyarıları (ör. zemine gömülü nesneler)
+BASELINE_OVERLAPS: set = set()         # sahne ilk yüklendiğinde zaten iç içe olan çiftler (uyarılmaz)
+WARNED_OVERLAPS: set = set()           # kullanıcıya bildirilmiş ve hâlâ süren iç içe geçmeler
+
+
+def overlap_note() -> str:
+    """Kullanıcı Unity'de elle nesneleri iç içe geçirdiyse (ör. sandalyeyi masaya sokmak) bir kez uyarır."""
+    global WARNED_OVERLAPS
+    current = overlapping_pairs(CURRENT_SCENE_STATE.get("objects", [])) - BASELINE_OVERLAPS
+    new = current - WARNED_OVERLAPS
+    WARNED_OVERLAPS = current
+    if not new:
+        return ""
+    pairs = ", ".join(" ↔ ".join(sorted(p)) for p in sorted(new, key=lambda x: sorted(x)))
+    return (f"⚠️ **Sahnede iç içe geçmiş nesneler var:** {pairs}. Bunlar için başlangıçtaki çakışma tolerans edilir, "
+            f"ama hedef konum başka bir nesneyle çakışıyorsa komut reddedilebilir; gerekirse Unity'de ayırın.")
 
 
 def refresh_scene_warnings(objects: list) -> None:
@@ -129,6 +147,8 @@ def load_mock_scene():
             CURRENT_SCENE_STATE = json.load(f)
         MEMORY.reset(CURRENT_SCENE_STATE.get("objects", []))
         refresh_scene_warnings(CURRENT_SCENE_STATE.get("objects", []))
+        BASELINE_OVERLAPS.clear(); BASELINE_OVERLAPS.update(overlapping_pairs(CURRENT_SCENE_STATE.get("objects", [])))
+        WARNED_OVERLAPS.clear()
         print(f"[Mock Engine] {MOCK_SCENE_PATH} yüklendi ({len(CURRENT_SCENE_STATE.get('objects', []))} nesne).")
     else:
         print(f"[Mock Engine] UYARI: {MOCK_SCENE_PATH} bulunamadı; Unity bağlanana kadar sahne boş.")
@@ -212,6 +232,8 @@ async def ws_handler(websocket):
                 if not first_state_received:
                     MEMORY.reset(data.get("objects", []))  # yeni Play oturumu: başlangıç konumları + boş geçmiş
                     refresh_scene_warnings(data.get("objects", []))
+                    BASELINE_OVERLAPS.clear(); BASELINE_OVERLAPS.update(overlapping_pairs(data.get("objects", [])))
+                    WARNED_OVERLAPS.clear()
                     first_state_received = True
                     try:  # Gerçek sahneden mock_scene.json üretmek için anlık görüntü
                         with open(LIVE_SNAPSHOT_PATH, "w", encoding="utf-8") as f:
@@ -289,10 +311,20 @@ def dispatch_actions(actions: list, source_label: str, tool_calls: list[str] | N
             return f"❌ **Eylem Uygulanamadı ({source_label}):** {status_text}"
 
         # Unity hareketi animasyonla uyguladığı için bekleme süresi, Unity'nin bildirdiği tahmine göre ayarlanır
+        t_start = time.time()
         estimate = UNITY_DEFAULT_ESTIMATE
         if ACK_EVENT.wait(timeout=UNITY_ACK_TIMEOUT) and LAST_ACK:
             estimate = float(LAST_ACK.get("estimated_seconds", UNITY_DEFAULT_ESTIMATE))
-        synced = SCENE_SYNC.wait(timeout=estimate * 1.5 + 5.0)
+        synced = SCENE_SYNC.wait(timeout=estimate * 2.0 + 10.0)
+        if not synced:
+            # Hareket tahminden uzun sürmüş olabilir (ör. Unity arka planda yavaş çalışıyor). Hareket sonu bildirimi
+            # (action_result) gelene kadar biraz daha bekle, sonra güncel sahneyi kendimiz isteyelim.
+            deadline = time.time() + 20.0
+            while LAST_UNITY_RESULT is None and time.time() < deadline:
+                time.sleep(0.1)
+            if LAST_UNITY_RESULT is not None:
+                synced = SCENE_SYNC.is_set() or refresh_scene_from_unity()
+        print(f"[Sync] tahmini={estimate:.1f}s, geçen={time.time() - t_start:.1f}s, senkron={'evet' if synced else 'HAYIR'}")
         res = LAST_UNITY_RESULT
         if res is not None and not res.get("ok", True):
             return (
@@ -300,7 +332,8 @@ def dispatch_actions(actions: list, source_label: str, tool_calls: list[str] | N
                 f"({res.get('executed', 0)}/{res.get('total', len(actions))} adım)."
             )
         if not synced:
-            sync_note = "\n⚠️ *Unity'den güncel sahne durumu zamanında gelmedi; sonraki komut eski konumları görebilir.*"
+            sync_note = ("\n⚠️ *Unity'den güncel sahne durumu zamanında gelmedi; hareket sürüyor olabilir. "
+                         "Sonraki komutta sahne yeniden istenecek.*")
     else:
         apply_actions_to_scene(scene_objs, actions)
         status_text = "✅ Onay verildi: Komut `mock_scene` simülasyonu üzerinde işlendi."
@@ -325,8 +358,14 @@ NO_DEFAULT = "❌ Hayır, iptal et"
 
 def execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tuple[str, bool, str, str]:
     """Dönüş: (sohbet_mesajı, onay_bekleniyor_mu, evet_etiketi, hayır_etiketi)"""
-    global PENDING_DECISION
     refresh_scene_from_unity()   # elle yapılan Unity değişiklikleri planlamadan önce Python'a yansısın
+    note = overlap_note()        # elle iç içe geçirilen nesneler için tek seferlik uyarı
+    msg, pending, yes_lbl, no_lbl = _execute_agent_pipeline(normalized_command, raw_source_label)
+    return (note + "\n\n" + msg if note else msg), pending, yes_lbl, no_lbl
+
+
+def _execute_agent_pipeline(normalized_command: str, raw_source_label: str) -> tuple[str, bool, str, str]:
+    global PENDING_DECISION
     parsed = ask_gemini(normalized_command)
     res_type = parsed.get("type")
     tool_calls = parsed.get("tool_calls_summary", [])

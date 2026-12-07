@@ -1,0 +1,236 @@
+{
+  "type": "scene_state",
+  "objects": [
+    {
+      "name": "cube",
+      "color": "kırmızı",
+      "kind": "object",
+      "movable": true,
+      "position": [
+        -2.0,
+        0.5,
+        0.0
+      ],
+      "bounds_center": [
+        -2.0,
+        0.5,
+        0.0
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "sphere",
+      "color": "yeşil",
+      "kind": "object",
+      "movable": true,
+      "position": [
+        0.0,
+        0.5,
+        3.0
+      ],
+      "bounds_center": [
+        0.0,
+        0.5,
+        3.0
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "cylinder",
+      "color": "sarı",
+      "kind": "object",
+      "movable": true,
+      "position": [
+        0.0,
+        1.0,
+        -3.0
+      ],
+      "bounds_center": [
+        0.0,
+        1.0,
+        -3.0
+      ],
+      "size": [
+        1.0,
+        2.0,
+        1.0
+      ]
+    },
+    {
+      "name": "cube_2",
+      "color": "mavi",
+      "kind": "object",
+      "movable": true,
+      "position": [
+        2.0,
+        0.5,
+        0.0
+      ],
+      "bounds_center": [
+        2.0,
+        0.5,
+        0.0
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "round_table",
+      "color": "kahverengi",
+      "kind": "table",
+      "movable": false,
+      "position": [
+        7.0,
+        0.0,
+        4.0
+      ],
+      "bounds_center": [
+        7.0,
+        0.5180000066757202,
+        4.0
+      ],
+      "size": [
+        1.559000015258789,
+        1.031000018119812,
+        1.559000015258789
+      ]
+    },
+    {
+      "name": "white_table",
+      "color": "beyaz",
+      "kind": "table",
+      "movable": false,
+      "position": [
+        -7.0,
+        0.0,
+        4.0
+      ],
+      "bounds_center": [
+        -7.0,
+        0.44200000166893005,
+        4.0
+      ],
+      "size": [
+        1.8550000190734863,
+        0.9380000233650208,
+        1.0420000553131104
+      ]
+    },
+    {
+      "name": "chair_1",
+      "color": "kahverengi",
+      "kind": "chair",
+      "movable": true,
+      "position": [
+        -7.0,
+        0.0,
+        6.0
+      ],
+      "bounds_center": [
+        -6.992000102996826,
+        0.656000018119812,
+        5.942999839782715
+      ],
+      "size": [
+        0.734000027179718,
+        1.3270000219345093,
+        0.8090000152587891
+      ]
+    },
+    {
+      "name": "chair_2",
+      "color": "kahverengi",
+      "kind": "chair",
+      "movable": true,
+      "position": [
+        7.0,
+        0.0,
+        6.0
+      ],
+      "bounds_center": [
+        7.019999980926514,
+        0.656000018119812,
+        5.946000099182129
+      ],
+      "size": [
+        0.8510000109672546,
+        1.3270000219345093,
+        0.902999997138977
+      ]
+    },
+    {
+      "name": "door_yellow",
+      "color": "sarı",
+      "kind": "door",
+      "movable": false,
+      "position": [
+        -10.0,
+        0.0,
+        -8.0
+      ],
+      "bounds_center": [
+        -10.0,
+        1.0779999494552612,
+        -8.0
+      ],
+      "size": [
+        0.8159999847412109,
+        2.1570000648498535,
+        0.9449999928474426
+      ]
+    },
+    {
+      "name": "door_brown",
+      "color": "kahverengi",
+      "kind": "door",
+      "movable": false,
+      "position": [
+        10.0,
+        0.0,
+        12.0
+      ],
+      "bounds_center": [
+        10.0,
+        1.0779999494552612,
+        12.010000228881836
+      ],
+      "size": [
+        1.1239999532699585,
+        2.1570000648498535,
+        0.1469999998807907
+      ]
+    },
+    {
+      "name": "electric_truck",
+      "color": "beyaz",
+      "kind": "vehicle",
+      "movable": true,
+      "position": [
+        0.0,
+        0.0,
+        10.0
+      ],
+      "bounds_center": [
+        -0.20000000298023224,
+        0.9779999852180481,
+        9.972999572753906
+      ],
+      "size": [
+        5.321000099182129,
+        1.9479999542236328,
+        2.4509999752044678
+      ]
+    }
+  ]
+}

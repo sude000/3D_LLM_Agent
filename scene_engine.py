@@ -74,6 +74,18 @@ def overlapping_objects(center, size, objects, exclude=(), eps: float = SURFACE_
     return out
 
 
+def overlapping_pairs(objects: list[dict], eps: float = 0.05) -> set[frozenset]:
+    """Birbirinin içine geçmiş (yalnızca temas etmeyen) nesne çiftleri; ör. elle sürüklenip masaya gömülen sandalye."""
+    out: set[frozenset] = set()
+    items = [(str(o.get("name", "")), *get_obj_geom(o)) for o in objects if str(o.get("name", ""))]
+    for i in range(len(items)):
+        for j in range(i + 1, len(items)):
+            (na, ca, sa), (nb, cb, sb) = items[i], items[j]
+            if all(abs(ca[k] - cb[k]) < (sa[k] + sb[k]) / 2.0 - eps for k in range(3)):
+                out.add(frozenset((na, nb)))
+    return out
+
+
 def scene_warnings(objects: list[dict], floor_y: float = 0.0) -> list[str]:
     """
     Sahne kurulumundaki fiziksel tutarsızlıkları bildirir. En yaygını: Unity primitiflerinin (Cube/Sphere/Cylinder)

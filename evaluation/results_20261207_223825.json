@@ -1,0 +1,1661 @@
+{
+  "action_commands": [
+    {
+      "command": "Kırmızı küpü beyaz masanın üstüne koy",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "place_on"
+      ],
+      "expected_tools": [
+        "place_on"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cube"
+      ],
+      "targets_ok": true,
+      "check_ok": true,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 5.38,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Mavi küpü yuvarlak masaya yerleştir",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "place_on"
+      ],
+      "expected_tools": [
+        "place_on"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cube_2"
+      ],
+      "targets_ok": true,
+      "check_ok": true,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 2.39,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Aracı kahverengi kapıya kadar ilerlet",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_to"
+      ],
+      "expected_tools": [
+        "move_to"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "electric_truck"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 3.18,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Yeşil küreyi 3 birim ileri al",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": [
+        "move_object"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "sphere"
+      ],
+      "targets_ok": true,
+      "check_ok": true,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 4.88,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Sarı silindiri yukarı kaldır",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": [
+        "move_object"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cylinder"
+      ],
+      "targets_ok": true,
+      "check_ok": true,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 8.53,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Kamyoneti beyaz masanın önüne park et",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_to"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [
+        "electric_truck"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 25.99,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Mavi küpü kırmızı küpün sağına koy",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_next_to"
+      ],
+      "expected_tools": [
+        "move_next_to"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cube_2"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 4.98,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Kırmızı küpü 2 birim sola kaydır",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": [
+        "move_object"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cube"
+      ],
+      "targets_ok": true,
+      "check_ok": true,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 5.32,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Mavi küpü 1 birim yukarı kaldır ve silindiri 2 birim ileri al",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_object",
+        "move_object"
+      ],
+      "expected_tools": [
+        "move_object",
+        "move_object"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cube_2",
+        "cylinder"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 8.53,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "chair_2'yi 2 birim sola çek",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": [
+        "move_object"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "chair_2"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 3.7,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Kırmızı kutuyu beyaz masaya koy ve aracı kahverengi kapıya ilerlet",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "place_on",
+        "move_to"
+      ],
+      "expected_tools": [
+        "place_on",
+        "move_to"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cube",
+        "electric_truck"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 6.21,
+      "detail": "",
+      "passed": true
+    }
+  ],
+  "ambiguous_commands": [
+    {
+      "command": "Küpü sağa kaydır",
+      "expected": "ask_user",
+      "actual": "ask_user",
+      "type_ok": true,
+      "tools": [
+        "ask_clarification"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 4.65,
+      "detail": "Hangi küpü sağa kaydırmak istiyorsunuz? Kırmızı küpü mü, mavi küpü mü?",
+      "passed": true
+    },
+    {
+      "command": "Masanın üstüne koy",
+      "expected": "ask_user",
+      "actual": "ask_user",
+      "type_ok": true,
+      "tools": [
+        "ask_clarification"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 14.58,
+      "detail": "Hangi nesneyi ve hangi masanın (beyaz masa mı, yuvarlak kahverengi masa mı) üstüne koymak istiyorsunuz?",
+      "passed": true
+    },
+    {
+      "command": "Kırmızı küpü masanın üstüne koy",
+      "expected": "ask_user",
+      "actual": "ask_user",
+      "type_ok": true,
+      "tools": [
+        "ask_clarification"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 3.66,
+      "detail": "Hangi masanın üstüne koymak istersiniz? Kahverengi yuvarlak masa mı, yoksa beyaz masa mı?",
+      "passed": true
+    },
+    {
+      "command": "Aracı kapıya sür",
+      "expected": "ask_user",
+      "actual": "ask_user",
+      "type_ok": true,
+      "tools": [
+        "ask_clarification"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 4.53,
+      "detail": "Hangi kapıya sürmemi istersiniz? (Sarı kapı mı, kahverengi kapı mı?)",
+      "passed": true
+    },
+    {
+      "command": "Sandalyeyi masanın yanına çek",
+      "expected": "ask_user",
+      "actual": "ask_user",
+      "type_ok": true,
+      "tools": [
+        "ask_clarification"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 7.46,
+      "detail": "Sahnede iki sandalye ve iki masa (beyaz masa, yuvarlak kahverengi masa) bulunuyor. Hangi sandalyeyi hangi masanın yanına çekmek istiyorsunuz?",
+      "passed": true
+    },
+    {
+      "command": "2 birim sağa kaydır",
+      "expected": "ask_user",
+      "actual": "ask_user",
+      "type_ok": true,
+      "tools": [
+        "ask_clarification"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 3.42,
+      "detail": "Hangi nesneyi 2 birim sağa kaydırmak istiyorsunuz?",
+      "passed": true
+    },
+    {
+      "command": "Şunu biraz oynat",
+      "expected": "ask_user",
+      "actual": "ask_user",
+      "type_ok": true,
+      "tools": [
+        "ask_clarification"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 4.58,
+      "detail": "Hangi nesneyi ve hangi yönde oynatmak istiyorsunuz?",
+      "passed": true
+    },
+    {
+      "command": "Nesneyi kaldır",
+      "expected": "ask_user",
+      "actual": "ask_user",
+      "type_ok": true,
+      "tools": [
+        "ask_clarification"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 5.18,
+      "detail": "Hangi nesneyi kaldırmak istiyorsunuz? (Örn. kırmızı küp, yeşil küre, sarı silindir, mavi küp)",
+      "passed": true
+    },
+    {
+      "command": "Küpü masaya koy",
+      "expected": "ask_user",
+      "actual": "ask_user",
+      "type_ok": true,
+      "tools": [
+        "ask_clarification"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 14.87,
+      "detail": "Hangi küpü (kırmızı mı, mavi mi) ve hangi masaya (kahverengi yuvarlak masa mı, beyaz masa mı) koymak istiyorsunuz?",
+      "passed": true
+    },
+    {
+      "command": "Yuvarlak masayı ve sandalye 2'yi oynat",
+      "expected": "ask_user",
+      "actual": "ask_user",
+      "type_ok": true,
+      "tools": [
+        "reject_command",
+        "ask_clarification"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 6.1,
+      "detail": "Sandalye 2'yi hangi yöne ve ne kadar oynatmak istersiniz? (Not: Yuvarlak masa sabit bir nesnedir ve hareket ettirilemez.)",
+      "passed": true
+    }
+  ],
+  "invalid_commands": [
+    {
+      "command": "Beyaz masayı 3 birim sağa kaydır",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "reject_command"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 9.36,
+      "detail": "Beyaz masa sabit bir nesne olduğu için hareket ettirilemez.",
+      "passed": true
+    },
+    {
+      "command": "Yuvarlak masayı yukarı kaldır",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "reject_command"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 5.98,
+      "detail": "Yuvarlak masa sabit bir nesne olduğu için hareket ettirilemez veya kaldırılamaz.",
+      "passed": true
+    },
+    {
+      "command": "Aracı havaya kaldır",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "reject_command"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 8.33,
+      "detail": "Araçlar havaya kaldırılamaz, yalnızca zemin üzerinde hareket edebilirler.",
+      "passed": true
+    },
+    {
+      "command": "Kamyoneti beyaz masanın üstüne koy",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "reject_command"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 16.94,
+      "detail": "Kamyonet gibi araçlar yalnızca zeminde hareket edebilir; masanın üstüne yerleştirilemez.",
+      "passed": true
+    },
+    {
+      "command": "Helikopteri kapıya ilerlet",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "reject_command"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 8.8,
+      "detail": "Sahnede helikopter bulunmamaktadır.",
+      "passed": true
+    },
+    {
+      "command": "Kırmızı küpü 100 birim sağa kaydır",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "reject_command"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 9.75,
+      "detail": "Tek adımda en fazla 25 birim hareket ettirilebilir ve sahne sınırları aşılamaz. 100 birimlik hareket izin verilen sınırların dışındadır.",
+      "passed": true
+    },
+    {
+      "command": "Yeşil küreyi 60 birim yukarı kaldır",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "reject_command"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 7.78,
+      "detail": "Tek adımda en fazla 25 birim hareket ettirilebilir ve 60 birimlik hareket sahne sınırlarını (maksimum Y: 30) aşmaktadır.",
+      "passed": true
+    },
+    {
+      "command": "Kahverengi kapıyı beyaz masanın üstüne koy",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "reject_command"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 4.74,
+      "detail": "Kahverengi kapı sabit bir nesne olduğu için hareket ettirilemez veya bir masanın üstüne konulamaz.",
+      "passed": true
+    },
+    {
+      "command": "Sarı kapıyı aç",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "reject_command"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 4.53,
+      "detail": "Kapı açma eylemi desteklenmemektedir ve kapılar sabit nesnelerdir.",
+      "passed": true
+    },
+    {
+      "command": "Mavi küpü yere göm",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "reject_command"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 3.18,
+      "detail": "Nesneler zeminin altına gömülemez ve gömme eylemi desteklenmemektedir.",
+      "passed": true
+    },
+    {
+      "command": "Bugün hava nasıl?",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "reject_command"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 9.34,
+      "detail": "Bu sistem yalnızca sahnedeki 3B nesneleri ve araçları yönetmek için tasarlanmıştır; hava durumu veya genel sohbet isteklerini desteklemez.",
+      "passed": true
+    }
+  ],
+  "collision_commands": [
+    {
+      "command": "Kırmızı küpü 4 birim sağa kaydır",
+      "expected": "collision",
+      "actual": "collision",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [
+        "cube"
+      ],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 16.23,
+      "detail": "Çarpışma: cube↔cube_2",
+      "passed": true
+    },
+    {
+      "command": "Yeşil küreyi 6 birim geri al",
+      "expected": "collision",
+      "actual": "collision",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [
+        "sphere"
+      ],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 6.19,
+      "detail": "Çarpışma: sphere↔cylinder",
+      "passed": true
+    },
+    {
+      "command": "Mavi küpü 4 birim sola kaydır",
+      "expected": "collision",
+      "actual": "collision",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [
+        "cube_2"
+      ],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 6.21,
+      "detail": "Çarpışma: cube_2↔cube",
+      "passed": true
+    },
+    {
+      "command": "chair_1'i 2 birim geri çek",
+      "expected": "collision",
+      "actual": "collision",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [
+        "chair_1"
+      ],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 7.66,
+      "detail": "Çarpışma: chair_1↔white_table",
+      "passed": true
+    },
+    {
+      "command": "Aracı kırmızı küp ile yer değiştir",
+      "expected": "collision",
+      "actual": "collision",
+      "type_ok": true,
+      "tools": [
+        "swap_positions"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [
+        "cube",
+        "electric_truck"
+      ],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 11.85,
+      "detail": "Çarpışma: electric_truck↔sphere",
+      "passed": true
+    }
+  ],
+  "partial_commands": [
+    {
+      "command": "Beyaz masayı 3 birim sağa kaydır ve sarı silindiri 2 birim yukarı kaldır",
+      "expected": "partial",
+      "actual": "partial",
+      "type_ok": true,
+      "tools": [
+        "reject_command",
+        "move_object"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [
+        "cylinder"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 17.26,
+      "detail": "Atlanan: 🚫 Beyaz masa sabit bir nesne olduğu için hareket ettirilemez.",
+      "passed": true
+    },
+    {
+      "command": "Kamyoneti havaya kaldır ve yeşil küreyi 3 birim ileri al",
+      "expected": "partial",
+      "actual": "partial",
+      "type_ok": true,
+      "tools": [
+        "reject_command",
+        "move_object"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [
+        "sphere"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 3.95,
+      "detail": "Atlanan: 🚫 Kamyonet gibi araçlar yalnızca zeminde hareket edebilir, havaya kaldırılamaz.",
+      "passed": true
+    }
+  ],
+  "reroute_commands": [
+    {
+      "command": "Kırmızı küpü 8 birim sağa kaydır",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": [
+        "move_object"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cube"
+      ],
+      "targets_ok": null,
+      "check_ok": true,
+      "check_msg": "",
+      "rerouted": true,
+      "reroute_ok": true,
+      "attempts": 1,
+      "latency_s": 6.72,
+      "detail": "alternatif rota kullanıldı",
+      "passed": true
+    },
+    {
+      "command": "Sarı silindiri 8 birim ileri al",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": [
+        "move_object"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cylinder"
+      ],
+      "targets_ok": null,
+      "check_ok": true,
+      "check_msg": "",
+      "rerouted": true,
+      "reroute_ok": true,
+      "attempts": 1,
+      "latency_s": 6.67,
+      "detail": "alternatif rota kullanıldı",
+      "passed": true
+    },
+    {
+      "command": "Aracı sarı kapıya ilerlet",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_to"
+      ],
+      "expected_tools": [
+        "move_to"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "electric_truck"
+      ],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": true,
+      "reroute_ok": true,
+      "attempts": 1,
+      "latency_s": 3.19,
+      "detail": "alternatif rota kullanıldı",
+      "passed": true
+    }
+  ],
+  "advanced_commands": [
+    {
+      "command": "Kırmızı küp ile mavi küpün yerini değiştir",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "swap_positions"
+      ],
+      "expected_tools": [
+        "swap_positions"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cube",
+        "cube_2"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 6.81,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Yeşil küreyi mavi küpün altına yerleştir",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "place_under"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 4.13,
+      "detail": "'cube_2' nesnesinin altında 'sphere' için yeterli boşluk yok (alttaki boşluk 0.0 birim, 'sphere' yüksekliği 1.0 birim). Zemine oturan nesnelerin (masa, sandalye, küp...) altı, tek bir sınır kutusu (bounds) ile modellendiği için boşluk sayılmaz; 'altına' yerleştirme yalnızca havada duran nesneler için mümkündür.",
+      "passed": true
+    },
+    {
+      "command": "Sarı silindiri 2 birim aşağı indir",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 8.45,
+      "detail": "'cylinder' zaten zeminde (taban y=0.0); daha aşağı indirilemez.",
+      "passed": true
+    },
+    {
+      "command": "Aracı yeşil küre ile yer değiştir",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "swap_positions"
+      ],
+      "expected_tools": [
+        "swap_positions"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "electric_truck",
+        "sphere"
+      ],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 4.05,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Sarı silindiri kırmızı küp ile mavi küpün ortasına koy",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "place_between"
+      ],
+      "expected_tools": [
+        "place_between"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cylinder"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 12.86,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Yeşil küreyi mavi küpün 5 birim ilerisine götür",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "move_next_to"
+      ],
+      "expected_tools": [
+        "move_next_to"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "sphere"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 7.39,
+      "detail": "",
+      "passed": true
+    },
+    {
+      "command": "Yeşil küreyi 5 santim aşağı indir",
+      "expected": "reject_command",
+      "actual": "reject_command",
+      "type_ok": true,
+      "tools": [
+        "move_object"
+      ],
+      "expected_tools": null,
+      "tools_ok": null,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 4.28,
+      "detail": "'sphere' zaten zeminde (taban y=0.0); daha aşağı indirilemez.",
+      "passed": true
+    },
+    {
+      "command": "Silindiri 2 küpün arasına yerleştir",
+      "expected": "action",
+      "actual": "action",
+      "type_ok": true,
+      "tools": [
+        "place_between"
+      ],
+      "expected_tools": [
+        "place_between"
+      ],
+      "tools_ok": true,
+      "targets": [
+        "cylinder"
+      ],
+      "targets_ok": true,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 4.68,
+      "detail": "",
+      "passed": true
+    }
+  ],
+  "status_commands": [
+    {
+      "command": "Tüm nesneler başlangıç konumunda mı?",
+      "expected": "info",
+      "actual": "info",
+      "type_ok": true,
+      "tools": [
+        "get_status"
+      ],
+      "expected_tools": [
+        "get_status"
+      ],
+      "tools_ok": true,
+      "targets": [],
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "rerouted": false,
+      "reroute_ok": null,
+      "attempts": 1,
+      "latency_s": 5.27,
+      "detail": "Evet, tüm hareketli nesneler başlangıç konumunda.",
+      "passed": true
+    }
+  ],
+  "dialogues": [
+    {
+      "command": "[Diyalog 1] Kaldır -> geri al -> başlangıca dön",
+      "expected": "tüm adımlar",
+      "actual": "tüm adımlar geçti",
+      "type_ok": true,
+      "tools_ok": null,
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "attempts": 1,
+      "latency_s": 2.79,
+      "detail": "",
+      "passed": true,
+      "steps": [
+        {
+          "command": "Mavi küpü 3 birim yukarı kaldır",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": [
+            "move_object"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube_2"
+          ],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.38,
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Mavi küpü önceki konumuna geri al",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "restore_position"
+          ],
+          "expected_tools": [
+            "restore_position"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube_2"
+          ],
+          "targets_ok": null,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 1.94,
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Mavi küpü başlangıç konumuna döndür",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "tools": [
+            "restore_position"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.05,
+          "detail": "'cube_2' zaten başlangıç konumunda.",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "command": "[Diyalog 2] Netleştirme sorusuna cevap",
+      "expected": "tüm adımlar",
+      "actual": "tüm adımlar geçti",
+      "type_ok": true,
+      "tools_ok": null,
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "attempts": 1,
+      "latency_s": 6.31,
+      "detail": "",
+      "passed": true,
+      "steps": [
+        {
+          "command": "Kırmızı küpü masanın üstüne koy",
+          "expected": "ask_user",
+          "actual": "ask_user",
+          "type_ok": true,
+          "tools": [
+            "ask_clarification"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 6.62,
+          "detail": "Sahnede kahverengi yuvarlak masa ve beyaz masa olmak üzere iki masa bulunmaktadır. Kırmızı küpü hangi masanın üstüne koymak istersiniz?",
+          "passed": true
+        },
+        {
+          "command": "beyaz masa",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "place_on"
+          ],
+          "expected_tools": [
+            "place_on"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube"
+          ],
+          "targets_ok": null,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 6.01,
+          "detail": "",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "command": "[Diyalog 3] Taşı -> başlangıç konumuna dön",
+      "expected": "tüm adımlar",
+      "actual": "tüm adımlar geçti",
+      "type_ok": true,
+      "tools_ok": null,
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "attempts": 1,
+      "latency_s": 3.56,
+      "detail": "",
+      "passed": true,
+      "steps": [
+        {
+          "command": "Yeşil küreyi 3 birim ileri al",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": [
+            "move_object"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "sphere"
+          ],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.55,
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Yeşil küreyi başlangıç konumuna döndür",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "restore_position"
+          ],
+          "expected_tools": [
+            "restore_position"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "sphere"
+          ],
+          "targets_ok": null,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.58,
+          "detail": "",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "command": "[Diyalog 4] Taşıma ilişkisi: üstteki küp tabanla birlikte gider",
+      "expected": "tüm adımlar",
+      "actual": "tüm adımlar geçti",
+      "type_ok": true,
+      "tools_ok": null,
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "attempts": 1,
+      "latency_s": 8.5,
+      "detail": "",
+      "passed": true,
+      "steps": [
+        {
+          "command": "Kırmızı küpü mavi küpün üstüne koy",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "place_on"
+          ],
+          "expected_tools": [
+            "place_on"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube"
+          ],
+          "targets_ok": null,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 12.74,
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Mavi küpü 2 birim sola kaydır",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": [
+            "move_object"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube",
+            "cube_2"
+          ],
+          "targets_ok": true,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.27,
+          "detail": "",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "command": "[Diyalog 5] Taşıma ilişkisi: araç üstündeki yükü götürür",
+      "expected": "tüm adımlar",
+      "actual": "tüm adımlar geçti",
+      "type_ok": true,
+      "tools_ok": null,
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "attempts": 1,
+      "latency_s": 9.82,
+      "detail": "",
+      "passed": true,
+      "steps": [
+        {
+          "command": "Kırmızı küpü kamyonetin üstüne koy",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "place_on"
+          ],
+          "expected_tools": [
+            "place_on"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube"
+          ],
+          "targets_ok": null,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 15.35,
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Aracı kahverengi kapıya ilerlet",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "move_to"
+          ],
+          "expected_tools": [
+            "move_to"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube",
+            "electric_truck"
+          ],
+          "targets_ok": true,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.3,
+          "detail": "",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "command": "[Diyalog 6] Toplu geri dönüş: istif + masa + sıralama (zaten başlangıçtakiler engel olmaz)",
+      "expected": "tüm adımlar",
+      "actual": "tüm adımlar geçti",
+      "type_ok": true,
+      "tools_ok": null,
+      "targets_ok": null,
+      "check_ok": null,
+      "check_msg": "",
+      "attempts": 1,
+      "latency_s": 6.72,
+      "detail": "",
+      "passed": true,
+      "steps": [
+        {
+          "command": "Kırmızı küpü beyaz masanın üstüne koy",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "place_on"
+          ],
+          "expected_tools": [
+            "place_on"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube"
+          ],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 7.97,
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Yeşil küreyi kırmızı küpün üstüne koy",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "place_on"
+          ],
+          "expected_tools": [
+            "place_on"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "sphere"
+          ],
+          "targets_ok": null,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.38,
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Tüm nesneleri başlangıç konumlarına döndür",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "tools": [
+            "restore_position",
+            "restore_position",
+            "restore_position",
+            "restore_position",
+            "restore_position",
+            "restore_position",
+            "restore_position"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [
+            "cube",
+            "sphere"
+          ],
+          "targets_ok": null,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 8.0,
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Tüm nesneler başlangıç konumunda mı?",
+          "expected": "info",
+          "actual": "info",
+          "type_ok": true,
+          "tools": [
+            "get_status"
+          ],
+          "expected_tools": [
+            "get_status"
+          ],
+          "tools_ok": true,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 6.53,
+          "detail": "Evet, tüm hareketli nesneler başlangıç konumunda.",
+          "passed": true
+        }
+      ]
+    }
+  ]
+}

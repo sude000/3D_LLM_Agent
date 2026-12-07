@@ -293,7 +293,7 @@ def main() -> None:
     global NORMALIZE
     NORMALIZE = not args.raw
 
-    api_key = os.environ.get("GEMINI_API_KEY", "GEMINI_API_KEY").strip()
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise SystemExit("GEMINI_API_KEY ortam değişkeni tanımlı değil. (API anahtarını koda yazmayın.)")
     from google import genai
