@@ -288,6 +288,7 @@ def score_result(test: dict, res: dict, latency: float, scene: dict, memory: Spa
         "output_tokens": usage.get("output_tokens", 0),
         "model_version": usage.get("model_version", ""),
         "detail": detail,
+        "response_text": str(res.get("question") or res.get("reason") or res.get("message") or "")[:600],
         "passed": passed,
     }
 
