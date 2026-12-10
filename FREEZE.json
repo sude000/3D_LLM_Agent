@@ -1,0 +1,16 @@
+{
+  "frozen_at": "2026-12-11 00:41",
+  "git_commit": "30120ef",
+  "output_guard_sha256_12": "f25aa8ffdc21",
+  "files": {
+    "output_guard.py": "f25aa8ffdc21",
+    "scene_engine.py": "e563d2c6ef50",
+    "stt_adapter.py": "f52e3903adb3",
+    "mock_scene.json": "82c86cd82af8"
+  },
+  "datasets": {
+    "test_dataset.json": "ff0749e4ccf5",
+    "heldout_dataset.json": "504f9668c38b"
+  },
+  "not": "Bu kayıttan sonra heldout_dataset.json sonuçlarına bakılarak prompt değiştirilmemelidir."
+}
