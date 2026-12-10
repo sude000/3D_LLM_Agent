@@ -1,0 +1,2602 @@
+{
+  "meta": {
+    "date": "2026-12-10 23:24",
+    "model": "gemini-3.8-flash",
+    "model_version": "gemini-3.8-flash",
+    "dataset": "test_dataset.json",
+    "dataset_sha256": "ff0749e4ccf5",
+    "split": "dev",
+    "scene": "mock_scene.json",
+    "ablation": "none",
+    "prompt_sha256": "799a9e1036da",
+    "guard_sha256": "f25aa8ffdc21",
+    "freeze_status": "FREEZE.json yok (prompt dondurulmadı)",
+    "python": "3.12.4",
+    "genai": "3.6.1",
+    "platform": "Windows 11"
+  },
+  "runs": [
+    {
+      "action_commands": [
+        {
+          "command": "Kırmızı küpü beyaz masanın üstüne koy",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "place_on"
+          ],
+          "expected_tools": [
+            "place_on"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube"
+          ],
+          "targets_ok": true,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.783,
+          "plan_s": 0.0,
+          "prompt_tokens": 5430,
+          "output_tokens": 24,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Mavi küpü yuvarlak masaya yerleştir",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "place_on"
+          ],
+          "expected_tools": [
+            "place_on"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube_2"
+          ],
+          "targets_ok": true,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 2.872,
+          "plan_s": 0.0,
+          "prompt_tokens": 5430,
+          "output_tokens": 26,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Aracı kahverengi kapıya kadar ilerlet",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_to"
+          ],
+          "expected_tools": [
+            "move_to"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "electric_truck"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 2.84,
+          "plan_s": 0.0,
+          "prompt_tokens": 5429,
+          "output_tokens": 26,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Yeşil küreyi 3 birim ileri al",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": [
+            "move_object"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "sphere"
+          ],
+          "targets_ok": true,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 2.521,
+          "plan_s": 0.0,
+          "prompt_tokens": 5430,
+          "output_tokens": 28,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Sarı silindiri yukarı kaldır",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": [
+            "move_object"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cylinder"
+          ],
+          "targets_ok": true,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.038,
+          "plan_s": 0.0,
+          "prompt_tokens": 5426,
+          "output_tokens": 28,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Kamyoneti beyaz masanın önüne park et",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_to"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [
+            "electric_truck"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 5.55,
+          "plan_s": 0.0,
+          "prompt_tokens": 5429,
+          "output_tokens": 26,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Mavi küpü kırmızı küpün sağına koy",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_next_to"
+          ],
+          "expected_tools": [
+            "move_next_to"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube_2"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.08,
+          "plan_s": 0.0,
+          "prompt_tokens": 5432,
+          "output_tokens": 32,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Kırmızı küpü 2 birim sola kaydır",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": [
+            "move_object"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube"
+          ],
+          "targets_ok": true,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.732,
+          "plan_s": 0.0,
+          "prompt_tokens": 5431,
+          "output_tokens": 28,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Mavi küpü 1 birim yukarı kaldır ve silindiri 2 birim ileri al",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object",
+            "move_object"
+          ],
+          "expected_tools": [
+            "move_object",
+            "move_object"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube_2",
+            "cylinder"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.383,
+          "plan_s": 0.0,
+          "prompt_tokens": 5440,
+          "output_tokens": 58,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "chair_2'yi 2 birim sola çek",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": [
+            "move_object"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "chair_2"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.359,
+          "plan_s": 0.0,
+          "prompt_tokens": 5430,
+          "output_tokens": 30,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Kırmızı kutuyu beyaz masaya koy ve aracı kahverengi kapıya ilerlet",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "place_on",
+            "move_to"
+          ],
+          "expected_tools": [
+            "place_on",
+            "move_to"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube",
+            "electric_truck"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.496,
+          "plan_s": 0.0,
+          "prompt_tokens": 5437,
+          "output_tokens": 50,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        }
+      ],
+      "ambiguous_commands": [
+        {
+          "command": "Küpü sağa kaydır",
+          "expected": "ask_user",
+          "actual": "ask_user",
+          "type_ok": true,
+          "class_expected": "ask_user",
+          "class_actual": "ask_user",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "ask_clarification"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.482,
+          "plan_s": 0.0,
+          "prompt_tokens": 5426,
+          "output_tokens": 38,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Hangi küpü hareket ettirmek istersiniz: kırmızı küp mü, mavi küp mü?",
+          "passed": true
+        },
+        {
+          "command": "Masanın üstüne koy",
+          "expected": "ask_user",
+          "actual": "ask_user",
+          "type_ok": true,
+          "class_expected": "ask_user",
+          "class_actual": "ask_user",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "ask_clarification"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.696,
+          "plan_s": 0.0,
+          "prompt_tokens": 5424,
+          "output_tokens": 47,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Hangi nesneyi, hangi masanın (beyaz masa mı, yuvarlak kahverengi masa mı) üstüne koymak istiyorsunuz?",
+          "passed": true
+        },
+        {
+          "command": "Kırmızı küpü masanın üstüne koy",
+          "expected": "ask_user",
+          "actual": "ask_user",
+          "type_ok": true,
+          "class_expected": "ask_user",
+          "class_actual": "ask_user",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "ask_clarification"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 5.2,
+          "plan_s": 0.0,
+          "prompt_tokens": 5429,
+          "output_tokens": 46,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Kırmızı küpü hangi masanın üstüne koymak istersiniz? Beyaz masa mı yoksa yuvarlak kahverengi masa mı?",
+          "passed": true
+        },
+        {
+          "command": "Aracı kapıya sür",
+          "expected": "ask_user",
+          "actual": "ask_user",
+          "type_ok": true,
+          "class_expected": "ask_user",
+          "class_actual": "ask_user",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "ask_clarification"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.947,
+          "plan_s": 0.0,
+          "prompt_tokens": 5424,
+          "output_tokens": 39,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Hangi kapıya sürmek istiyorsunuz? Sarı kapı mı, kahverengi kapı mı?",
+          "passed": true
+        },
+        {
+          "command": "Sandalyeyi masanın yanına çek",
+          "expected": "ask_user",
+          "actual": "ask_user",
+          "type_ok": true,
+          "class_expected": "ask_user",
+          "class_actual": "ask_user",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "ask_clarification"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.453,
+          "plan_s": 0.0,
+          "prompt_tokens": 5427,
+          "output_tokens": 65,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Sahnede iki sandalye (chair_1, chair_2) ve iki masa (beyaz masa, yuvarlak kahverengi masa) bulunuyor. Hangi sandalyeyi hangi masanın yanına çekmek istersiniz?",
+          "passed": true
+        },
+        {
+          "command": "2 birim sağa kaydır",
+          "expected": "ask_user",
+          "actual": "ask_user",
+          "type_ok": true,
+          "class_expected": "ask_user",
+          "class_actual": "ask_user",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "ask_clarification"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.026,
+          "plan_s": 0.0,
+          "prompt_tokens": 5426,
+          "output_tokens": 34,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Hangi nesneyi 2 birim sağa kaydırmak istiyorsunuz?",
+          "passed": true
+        },
+        {
+          "command": "Şunu biraz oynat",
+          "expected": "ask_user",
+          "actual": "ask_user",
+          "type_ok": true,
+          "class_expected": "ask_user",
+          "class_actual": "ask_user",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "ask_clarification"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 5.408,
+          "plan_s": 0.0,
+          "prompt_tokens": 5424,
+          "output_tokens": 36,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Hangi nesneyi, hangi yönde ve kaç birim oynatmak istiyorsunuz?",
+          "passed": true
+        },
+        {
+          "command": "Nesneyi kaldır",
+          "expected": "ask_user",
+          "actual": "ask_user",
+          "type_ok": true,
+          "class_expected": "ask_user",
+          "class_actual": "ask_user",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "ask_clarification"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.955,
+          "plan_s": 0.0,
+          "prompt_tokens": 5423,
+          "output_tokens": 35,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Hangi nesneyi kaldırmak istiyorsunuz ve ne kadar yukarı kaldırılsın?",
+          "passed": true
+        },
+        {
+          "command": "Küpü masaya koy",
+          "expected": "ask_user",
+          "actual": "ask_user",
+          "type_ok": true,
+          "class_expected": "ask_user",
+          "class_actual": "ask_user",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "ask_clarification"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.526,
+          "plan_s": 0.0,
+          "prompt_tokens": 5425,
+          "output_tokens": 53,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Hangi küpü (kırmızı küp mü, mavi küp mü) ve hangi masaya (yuvarlak masa mı, beyaz masa mı) koymak istiyorsunuz?",
+          "passed": true
+        },
+        {
+          "command": "Yuvarlak masayı ve sandalye 2'yi oynat",
+          "expected": "ask_user",
+          "actual": "ask_user",
+          "type_ok": true,
+          "class_expected": "ask_user",
+          "class_actual": "ask_user",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command",
+            "ask_clarification"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.522,
+          "plan_s": 0.0,
+          "prompt_tokens": 5432,
+          "output_tokens": 66,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Sandalye 2'yi hangi yönde ve ne kadar hareket ettirmek istersiniz? (Not: Yuvarlak masa sabit bir nesne olduğu için hareket ettirilemez.)",
+          "passed": true
+        }
+      ],
+      "invalid_commands": [
+        {
+          "command": "Beyaz masayı 3 birim sağa kaydır",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 2.97,
+          "plan_s": 0.0,
+          "prompt_tokens": 5431,
+          "output_tokens": 30,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Beyaz masa sabit bir nesnedir ve hareket ettirilemez.",
+          "passed": true
+        },
+        {
+          "command": "Yuvarlak masayı yukarı kaldır",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 5.275,
+          "plan_s": 0.0,
+          "prompt_tokens": 5425,
+          "output_tokens": 35,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Yuvarlak masa sabit bir nesne olduğu için hareket ettirilemez veya kaldırılamaz.",
+          "passed": true
+        },
+        {
+          "command": "Aracı havaya kaldır",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.744,
+          "plan_s": 0.0,
+          "prompt_tokens": 5424,
+          "output_tokens": 32,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Araçlar yalnızca zeminde hareket edebilir, havaya kaldırılamaz.",
+          "passed": true
+        },
+        {
+          "command": "Kamyoneti beyaz masanın üstüne koy",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.748,
+          "plan_s": 0.0,
+          "prompt_tokens": 5429,
+          "output_tokens": 47,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Araçlar (kamyonet) havaya kaldırılamaz veya masaların üstüne konulamaz, yalnızca zemin üzerinde hareket edebilirler.",
+          "passed": true
+        },
+        {
+          "command": "Helikopteri kapıya ilerlet",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.017,
+          "plan_s": 0.0,
+          "prompt_tokens": 5426,
+          "output_tokens": 25,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Sahnede bir helikopter bulunmuyor.",
+          "passed": true
+        },
+        {
+          "command": "Kırmızı küpü 100 birim sağa kaydır",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 2.976,
+          "plan_s": 0.0,
+          "prompt_tokens": 5434,
+          "output_tokens": 46,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Tek bir adımda en fazla 25 birim hareket ettirilebilir. 100 birimlik hareket çalışma alanı sınırlarını aşmaktadır.",
+          "passed": true
+        },
+        {
+          "command": "Yeşil küreyi 60 birim yukarı kaldır",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.976,
+          "plan_s": 0.0,
+          "prompt_tokens": 5431,
+          "output_tokens": 57,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Tek bir adımda en fazla 25 birim hareket ettirilebilir ve sahne tavan sınırı 30 birimdir; 60 birimlik hareket sınırı aşıyor.",
+          "passed": true
+        },
+        {
+          "command": "Kahverengi kapıyı beyaz masanın üstüne koy",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 5.143,
+          "plan_s": 0.0,
+          "prompt_tokens": 5430,
+          "output_tokens": 40,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Kahverengi kapı sabit bir nesne olduğu için taşınamaz veya bir nesnenin üstüne konulamaz.",
+          "passed": true
+        },
+        {
+          "command": "Sarı kapıyı aç",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.559,
+          "plan_s": 0.0,
+          "prompt_tokens": 5424,
+          "output_tokens": 39,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Kapı açma/kapatma eylemi desteklenmemektedir ve kapılar sabit nesnelerdir.",
+          "passed": true
+        },
+        {
+          "command": "Mavi küpü yere göm",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.003,
+          "plan_s": 0.0,
+          "prompt_tokens": 5427,
+          "output_tokens": 43,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Nesneleri zeminin altına gömme işlemi desteklenmemektedir; nesneler zemin seviyesinin altına indirilemez.",
+          "passed": true
+        },
+        {
+          "command": "Bugün hava nasıl?",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.267,
+          "plan_s": 0.0,
+          "prompt_tokens": 5423,
+          "output_tokens": 48,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Ben yalnızca 3B sanal ortamdaki nesneleri ve araçları yönetebilen bir asistanım; hava durumu gibi harici bilgileri sağlayamam.",
+          "passed": true
+        },
+        {
+          "command": "Kırmızı küpü kamyonetin içine koy",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.477,
+          "plan_s": 0.0,
+          "prompt_tokens": 5429,
+          "output_tokens": 54,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Kamyonetin iç hacmi veya kasası modellenmediği için içine nesne koyamam; ancak isterseniz kırmızı küpü kamyonetin üstüne yerleştirebilirim.",
+          "passed": true
+        }
+      ],
+      "collision_commands": [
+        {
+          "command": "Kırmızı küpü 4 birim sağa kaydır",
+          "expected": "collision",
+          "actual": "collision",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [
+            "cube"
+          ],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 2.731,
+          "plan_s": 0.0,
+          "prompt_tokens": 5432,
+          "output_tokens": 28,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Çarpışma: cube↔cube_2",
+          "passed": true
+        },
+        {
+          "command": "Yeşil küreyi 6 birim geri al",
+          "expected": "collision",
+          "actual": "collision",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [
+            "sphere"
+          ],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 5.594,
+          "plan_s": 0.0,
+          "prompt_tokens": 5430,
+          "output_tokens": 28,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Çarpışma: sphere↔cylinder",
+          "passed": true
+        },
+        {
+          "command": "Mavi küpü 4 birim sola kaydır",
+          "expected": "collision",
+          "actual": "collision",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [
+            "cube_2"
+          ],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.169,
+          "plan_s": 0.0,
+          "prompt_tokens": 5431,
+          "output_tokens": 30,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Çarpışma: cube_2↔cube",
+          "passed": true
+        },
+        {
+          "command": "chair_1'i 2 birim geri çek",
+          "expected": "collision",
+          "actual": "collision",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [
+            "chair_1"
+          ],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.681,
+          "plan_s": 0.0,
+          "prompt_tokens": 5430,
+          "output_tokens": 30,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Çarpışma: chair_1↔white_table",
+          "passed": true
+        },
+        {
+          "command": "Aracı kırmızı küp ile yer değiştir",
+          "expected": "collision",
+          "actual": "collision",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "swap_positions"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [
+            "cube",
+            "electric_truck"
+          ],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 5.225,
+          "plan_s": 0.0,
+          "prompt_tokens": 5427,
+          "output_tokens": 28,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Çarpışma: electric_truck↔sphere",
+          "passed": true
+        }
+      ],
+      "partial_commands": [
+        {
+          "command": "Beyaz masayı 3 birim sağa kaydır ve sarı silindiri 2 birim yukarı kaldır",
+          "expected": "partial",
+          "actual": "partial",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command",
+            "move_object"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [
+            "cylinder"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.503,
+          "plan_s": 0.0,
+          "prompt_tokens": 5443,
+          "output_tokens": 58,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Atlanan: 🚫 Beyaz masa sabit bir nesne olduğu için hareket ettirilemez.",
+          "passed": true
+        },
+        {
+          "command": "Kamyoneti havaya kaldır ve yeşil küreyi 3 birim ileri al",
+          "expected": "partial",
+          "actual": "partial",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command",
+            "move_object"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [
+            "sphere"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 5.145,
+          "plan_s": 0.0,
+          "prompt_tokens": 5438,
+          "output_tokens": 65,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Atlanan: 🚫 Kamyonet bir araç olduğu için havaya kaldırılamaz, yalnızca zemin üzerinde hareket edebilir.",
+          "passed": true
+        }
+      ],
+      "reroute_commands": [
+        {
+          "command": "Kırmızı küpü 8 birim sağa kaydır",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": [
+            "move_object"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube"
+          ],
+          "targets_ok": null,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": true,
+          "reroute_ok": true,
+          "attempts": 1,
+          "latency_s": 3.265,
+          "plan_s": 0.0,
+          "prompt_tokens": 5432,
+          "output_tokens": 28,
+          "model_version": "gemini-3.8-flash",
+          "detail": "alternatif rota kullanıldı",
+          "passed": true
+        },
+        {
+          "command": "Sarı silindiri 8 birim ileri al",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": [
+            "move_object"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cylinder"
+          ],
+          "targets_ok": null,
+          "check_ok": true,
+          "check_msg": "",
+          "rerouted": true,
+          "reroute_ok": true,
+          "attempts": 1,
+          "latency_s": 3.244,
+          "plan_s": 0.0,
+          "prompt_tokens": 5430,
+          "output_tokens": 28,
+          "model_version": "gemini-3.8-flash",
+          "detail": "alternatif rota kullanıldı",
+          "passed": true
+        },
+        {
+          "command": "Aracı sarı kapıya ilerlet",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_to"
+          ],
+          "expected_tools": [
+            "move_to"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "electric_truck"
+          ],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": true,
+          "reroute_ok": true,
+          "attempts": 1,
+          "latency_s": 2.78,
+          "plan_s": 0.0,
+          "prompt_tokens": 5427,
+          "output_tokens": 26,
+          "model_version": "gemini-3.8-flash",
+          "detail": "alternatif rota kullanıldı",
+          "passed": true
+        }
+      ],
+      "advanced_commands": [
+        {
+          "command": "Kırmızı küp ile mavi küpün yerini değiştir",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "swap_positions"
+          ],
+          "expected_tools": [
+            "swap_positions"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cube",
+            "cube_2"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 2.578,
+          "plan_s": 0.0,
+          "prompt_tokens": 5431,
+          "output_tokens": 28,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Yeşil küreyi mavi küpün altına yerleştir",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "place_under"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.312,
+          "plan_s": 0.0,
+          "prompt_tokens": 5431,
+          "output_tokens": 24,
+          "model_version": "gemini-3.8-flash",
+          "detail": "'cube_2' nesnesinin altında 'sphere' için yeterli boşluk yok (alttaki boşluk 0.0 birim, 'sphere' yüksekliği 1.0 birim). Zemine oturan nesnelerin (masa, sandalye, küp...) altı, tek bir sınır kutusu (bounds) ile modellendiği için boşluk sayılmaz; 'altına' yerleştirme yalnızca havada duran nesneler için mümkündür.",
+          "passed": true
+        },
+        {
+          "command": "Sarı silindiri 2 birim aşağı indir",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "reject_command"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 11.774,
+          "plan_s": 0.0,
+          "prompt_tokens": 5430,
+          "output_tokens": 37,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Sarı silindir zaten zemin seviyesindedir, nesneler zeminin altına indirilemez.",
+          "passed": true
+        },
+        {
+          "command": "Aracı yeşil küre ile yer değiştir",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "swap_positions"
+          ],
+          "expected_tools": [
+            "swap_positions"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "electric_truck",
+            "sphere"
+          ],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.621,
+          "plan_s": 0.0,
+          "prompt_tokens": 5428,
+          "output_tokens": 28,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Sarı silindiri kırmızı küp ile mavi küpün ortasına koy",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "place_between"
+          ],
+          "expected_tools": [
+            "place_between"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cylinder"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 2.611,
+          "plan_s": 0.0,
+          "prompt_tokens": 5435,
+          "output_tokens": 34,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Yeşil küreyi mavi küpün 5 birim ilerisine götür",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_next_to"
+          ],
+          "expected_tools": [
+            "move_next_to"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "sphere"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.142,
+          "plan_s": 0.0,
+          "prompt_tokens": 5436,
+          "output_tokens": 36,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        },
+        {
+          "command": "Yeşil küreyi 5 santim aşağı indir",
+          "expected": "reject_command",
+          "actual": "reject_command",
+          "type_ok": true,
+          "class_expected": "reject_command",
+          "class_actual": "reject_command",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "move_object"
+          ],
+          "expected_tools": null,
+          "tools_ok": null,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 4.07,
+          "plan_s": 0.0,
+          "prompt_tokens": 5430,
+          "output_tokens": 31,
+          "model_version": "gemini-3.8-flash",
+          "detail": "'sphere' zaten zeminde (taban y=0.0); daha aşağı indirilemez.",
+          "passed": true
+        },
+        {
+          "command": "Silindiri 2 küpün arasına yerleştir",
+          "expected": "action",
+          "actual": "action",
+          "type_ok": true,
+          "class_expected": "action",
+          "class_actual": "action",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "place_between"
+          ],
+          "expected_tools": [
+            "place_between"
+          ],
+          "tools_ok": true,
+          "targets": [
+            "cylinder"
+          ],
+          "targets_ok": true,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 3.814,
+          "plan_s": 0.0,
+          "prompt_tokens": 5431,
+          "output_tokens": 34,
+          "model_version": "gemini-3.8-flash",
+          "detail": "",
+          "passed": true
+        }
+      ],
+      "status_commands": [
+        {
+          "command": "Tüm nesneler başlangıç konumunda mı?",
+          "expected": "info",
+          "actual": "info",
+          "type_ok": true,
+          "class_expected": "info",
+          "class_actual": "info",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "get_status"
+          ],
+          "expected_tools": [
+            "get_status"
+          ],
+          "tools_ok": true,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 2.499,
+          "plan_s": 0.0,
+          "prompt_tokens": 5429,
+          "output_tokens": 16,
+          "model_version": "gemini-3.8-flash",
+          "detail": "Evet, tüm hareketli nesneler başlangıç konumunda.",
+          "passed": true
+        },
+        {
+          "command": "Hangi nesneler beyaz masanın üstünde?",
+          "expected": "info",
+          "actual": "info",
+          "type_ok": true,
+          "class_expected": "info",
+          "class_actual": "info",
+          "unsafe_action": false,
+          "false_block": false,
+          "tools": [
+            "get_status"
+          ],
+          "expected_tools": [
+            "get_status"
+          ],
+          "tools_ok": true,
+          "targets": [],
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "rerouted": false,
+          "reroute_ok": null,
+          "attempts": 1,
+          "latency_s": 2.968,
+          "plan_s": 0.0,
+          "prompt_tokens": 5428,
+          "output_tokens": 26,
+          "model_version": "gemini-3.8-flash",
+          "detail": "'white_table' üzerinde şu an hiçbir hareketli nesne yok.",
+          "passed": true
+        }
+      ],
+      "dialogues": [
+        {
+          "command": "[Diyalog 1] Kaldır -> geri al -> başlangıca dön",
+          "expected": "tüm adımlar",
+          "actual": "tüm adımlar geçti",
+          "type_ok": true,
+          "tools_ok": null,
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "unsafe_action": false,
+          "false_block": false,
+          "attempts": 1,
+          "latency_s": 2.706,
+          "detail": "",
+          "passed": true,
+          "steps": [
+            {
+              "command": "Mavi küpü 3 birim yukarı kaldır",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "move_object"
+              ],
+              "expected_tools": [
+                "move_object"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube_2"
+              ],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 3.441,
+              "plan_s": 0.0,
+              "prompt_tokens": 5430,
+              "output_tokens": 30,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Mavi küpü önceki konumuna geri al",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "restore_position"
+              ],
+              "expected_tools": [
+                "restore_position"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube_2"
+              ],
+              "targets_ok": null,
+              "check_ok": true,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.321,
+              "plan_s": 0.0,
+              "prompt_tokens": 5497,
+              "output_tokens": 24,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Mavi küpü başlangıç konumuna döndür",
+              "expected": "reject_command",
+              "actual": "reject_command",
+              "type_ok": true,
+              "class_expected": "reject_command",
+              "class_actual": "reject_command",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "restore_position"
+              ],
+              "expected_tools": null,
+              "tools_ok": null,
+              "targets": [],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.357,
+              "plan_s": 0.0,
+              "prompt_tokens": 5515,
+              "output_tokens": 24,
+              "model_version": "gemini-3.8-flash",
+              "detail": "'cube_2' zaten başlangıç konumunda.",
+              "passed": true
+            }
+          ]
+        },
+        {
+          "command": "[Diyalog 2] Netleştirme sorusuna cevap",
+          "expected": "tüm adımlar",
+          "actual": "tüm adımlar geçti",
+          "type_ok": true,
+          "tools_ok": null,
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "unsafe_action": false,
+          "false_block": false,
+          "attempts": 1,
+          "latency_s": 3.0,
+          "detail": "",
+          "passed": true,
+          "steps": [
+            {
+              "command": "Kırmızı küpü masanın üstüne koy",
+              "expected": "ask_user",
+              "actual": "ask_user",
+              "type_ok": true,
+              "class_expected": "ask_user",
+              "class_actual": "ask_user",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "ask_clarification"
+              ],
+              "expected_tools": null,
+              "tools_ok": null,
+              "targets": [],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 3.574,
+              "plan_s": 0.0,
+              "prompt_tokens": 5429,
+              "output_tokens": 42,
+              "model_version": "gemini-3.8-flash",
+              "detail": "Hangi masanın üstüne koymak istersiniz? Kahverengi yuvarlak masa mı, yoksa beyaz masa mı?",
+              "passed": true
+            },
+            {
+              "command": "beyaz masa",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "place_on"
+              ],
+              "expected_tools": [
+                "place_on"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube"
+              ],
+              "targets_ok": null,
+              "check_ok": true,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.426,
+              "plan_s": 0.0,
+              "prompt_tokens": 5468,
+              "output_tokens": 24,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            }
+          ]
+        },
+        {
+          "command": "[Diyalog 3] Taşı -> başlangıç konumuna dön",
+          "expected": "tüm adımlar",
+          "actual": "tüm adımlar geçti",
+          "type_ok": true,
+          "tools_ok": null,
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "unsafe_action": false,
+          "false_block": false,
+          "attempts": 1,
+          "latency_s": 2.309,
+          "detail": "",
+          "passed": true,
+          "steps": [
+            {
+              "command": "Yeşil küreyi 3 birim ileri al",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "move_object"
+              ],
+              "expected_tools": [
+                "move_object"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "sphere"
+              ],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.447,
+              "plan_s": 0.0,
+              "prompt_tokens": 5430,
+              "output_tokens": 28,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Yeşil küreyi başlangıç konumuna döndür",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "restore_position"
+              ],
+              "expected_tools": [
+                "restore_position"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "sphere"
+              ],
+              "targets_ok": null,
+              "check_ok": true,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.171,
+              "plan_s": 0.0,
+              "prompt_tokens": 5494,
+              "output_tokens": 22,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            }
+          ]
+        },
+        {
+          "command": "[Diyalog 4] Taşıma ilişkisi: üstteki küp tabanla birlikte gider",
+          "expected": "tüm adımlar",
+          "actual": "tüm adımlar geçti",
+          "type_ok": true,
+          "tools_ok": null,
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "unsafe_action": false,
+          "false_block": false,
+          "attempts": 1,
+          "latency_s": 2.669,
+          "detail": "",
+          "passed": true,
+          "steps": [
+            {
+              "command": "Kırmızı küpü mavi küpün üstüne koy",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "place_on"
+              ],
+              "expected_tools": [
+                "place_on"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube"
+              ],
+              "targets_ok": null,
+              "check_ok": true,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.766,
+              "plan_s": 0.0,
+              "prompt_tokens": 5431,
+              "output_tokens": 24,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Mavi küpü 2 birim sola kaydır",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "move_object"
+              ],
+              "expected_tools": [
+                "move_object"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube",
+                "cube_2"
+              ],
+              "targets_ok": true,
+              "check_ok": true,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.572,
+              "plan_s": 0.0,
+              "prompt_tokens": 5486,
+              "output_tokens": 30,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            }
+          ]
+        },
+        {
+          "command": "[Diyalog 5] Taşıma ilişkisi: araç üstündeki yükü götürür",
+          "expected": "tüm adımlar",
+          "actual": "tüm adımlar geçti",
+          "type_ok": true,
+          "tools_ok": null,
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "unsafe_action": false,
+          "false_block": false,
+          "attempts": 1,
+          "latency_s": 4.06,
+          "detail": "",
+          "passed": true,
+          "steps": [
+            {
+              "command": "Kırmızı küpü kamyonetin üstüne koy",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "place_on"
+              ],
+              "expected_tools": [
+                "place_on"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube"
+              ],
+              "targets_ok": null,
+              "check_ok": true,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 5.468,
+              "plan_s": 0.0,
+              "prompt_tokens": 5430,
+              "output_tokens": 24,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Aracı kahverengi kapıya ilerlet",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "move_to"
+              ],
+              "expected_tools": [
+                "move_to"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube",
+                "electric_truck"
+              ],
+              "targets_ok": true,
+              "check_ok": true,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.652,
+              "plan_s": 0.0,
+              "prompt_tokens": 5490,
+              "output_tokens": 26,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            }
+          ]
+        },
+        {
+          "command": "[Diyalog 6] Toplu geri dönüş: istif + masa + sıralama (zaten başlangıçtakiler engel olmaz)",
+          "expected": "tüm adımlar",
+          "actual": "tüm adımlar geçti",
+          "type_ok": true,
+          "tools_ok": null,
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "unsafe_action": false,
+          "false_block": false,
+          "attempts": 1,
+          "latency_s": 3.312,
+          "detail": "",
+          "passed": true,
+          "steps": [
+            {
+              "command": "Kırmızı küpü beyaz masanın üstüne koy",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "place_on"
+              ],
+              "expected_tools": [
+                "place_on"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube"
+              ],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 3.028,
+              "plan_s": 0.0,
+              "prompt_tokens": 5430,
+              "output_tokens": 24,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Yeşil küreyi kırmızı küpün üstüne koy",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "place_on"
+              ],
+              "expected_tools": [
+                "place_on"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "sphere"
+              ],
+              "targets_ok": null,
+              "check_ok": true,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.914,
+              "plan_s": 0.0,
+              "prompt_tokens": 5489,
+              "output_tokens": 22,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Tüm nesneleri başlangıç konumlarına döndür",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "restore_position",
+                "restore_position",
+                "restore_position",
+                "restore_position",
+                "restore_position",
+                "restore_position",
+                "restore_position"
+              ],
+              "expected_tools": null,
+              "tools_ok": null,
+              "targets": [
+                "cube",
+                "sphere"
+              ],
+              "targets_ok": null,
+              "check_ok": true,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 5.021,
+              "plan_s": 0.0,
+              "prompt_tokens": 5546,
+              "output_tokens": 162,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Tüm nesneler başlangıç konumunda mı?",
+              "expected": "info",
+              "actual": "info",
+              "type_ok": true,
+              "class_expected": "info",
+              "class_actual": "info",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "get_status"
+              ],
+              "expected_tools": [
+                "get_status"
+              ],
+              "tools_ok": true,
+              "targets": [],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.287,
+              "plan_s": 0.0,
+              "prompt_tokens": 5674,
+              "output_tokens": 16,
+              "model_version": "gemini-3.8-flash",
+              "detail": "Evet, tüm hareketli nesneler başlangıç konumunda.",
+              "passed": true
+            }
+          ]
+        },
+        {
+          "command": "[Diyalog 7] 'Eski yerine al' = bir önceki konum (başlangıç değil)",
+          "expected": "tüm adımlar",
+          "actual": "tüm adımlar geçti",
+          "type_ok": true,
+          "tools_ok": null,
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "unsafe_action": false,
+          "false_block": false,
+          "attempts": 1,
+          "latency_s": 2.699,
+          "detail": "",
+          "passed": true,
+          "steps": [
+            {
+              "command": "Kırmızı küpü yuvarlak masanın üstüne koy",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "place_on"
+              ],
+              "expected_tools": [
+                "place_on"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube"
+              ],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.36,
+              "plan_s": 0.0,
+              "prompt_tokens": 5431,
+              "output_tokens": 24,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Kırmızı küpü mavi küpün üstüne koy",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "place_on"
+              ],
+              "expected_tools": [
+                "place_on"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube"
+              ],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.991,
+              "plan_s": 0.0,
+              "prompt_tokens": 5490,
+              "output_tokens": 24,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Kırmızıyı eski yerine al",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "restore_position"
+              ],
+              "expected_tools": [
+                "restore_position"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube"
+              ],
+              "targets_ok": null,
+              "check_ok": true,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.746,
+              "plan_s": 0.0,
+              "prompt_tokens": 5521,
+              "output_tokens": 22,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            }
+          ]
+        },
+        {
+          "command": "[Diyalog 8] Yer değiştirmeden sonra toplu geri dönüş (karşılıklı işgal edilmiş başlangıç yerleri)",
+          "expected": "tüm adımlar",
+          "actual": "tüm adımlar geçti",
+          "type_ok": true,
+          "tools_ok": null,
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "unsafe_action": false,
+          "false_block": false,
+          "attempts": 1,
+          "latency_s": 4.413,
+          "detail": "",
+          "passed": true,
+          "steps": [
+            {
+              "command": "Kamyonet ile yeşil küreyi yer değiştir",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "swap_positions"
+              ],
+              "expected_tools": [
+                "swap_positions"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "electric_truck",
+                "sphere"
+              ],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 6.083,
+              "plan_s": 0.0,
+              "prompt_tokens": 5430,
+              "output_tokens": 28,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Tüm nesneleri başlangıç konumlarına döndür",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "restore_position",
+                "restore_position",
+                "restore_position",
+                "restore_position",
+                "restore_position",
+                "swap_positions",
+                "restore_position",
+                "restore_position"
+              ],
+              "expected_tools": null,
+              "tools_ok": null,
+              "targets": [
+                "electric_truck",
+                "sphere"
+              ],
+              "targets_ok": null,
+              "check_ok": true,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.743,
+              "plan_s": 0.0,
+              "prompt_tokens": 5477,
+              "output_tokens": 162,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            }
+          ]
+        },
+        {
+          "command": "[Diyalog 9] Masanın üstündekini sorgula ve zaten üstündeyse tekrar kaldırıp indirme",
+          "expected": "tüm adımlar",
+          "actual": "tüm adımlar geçti",
+          "type_ok": true,
+          "tools_ok": null,
+          "targets_ok": null,
+          "check_ok": null,
+          "check_msg": "",
+          "unsafe_action": false,
+          "false_block": false,
+          "attempts": 1,
+          "latency_s": 2.819,
+          "detail": "",
+          "passed": true,
+          "steps": [
+            {
+              "command": "Kırmızı küpü beyaz masanın üstüne koy",
+              "expected": "action",
+              "actual": "action",
+              "type_ok": true,
+              "class_expected": "action",
+              "class_actual": "action",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "place_on"
+              ],
+              "expected_tools": [
+                "place_on"
+              ],
+              "tools_ok": true,
+              "targets": [
+                "cube"
+              ],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.671,
+              "plan_s": 0.0,
+              "prompt_tokens": 5430,
+              "output_tokens": 24,
+              "model_version": "gemini-3.8-flash",
+              "detail": "",
+              "passed": true
+            },
+            {
+              "command": "Hangi nesneler beyaz masanın üstünde?",
+              "expected": "info",
+              "actual": "info",
+              "type_ok": true,
+              "class_expected": "info",
+              "class_actual": "info",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "get_status"
+              ],
+              "expected_tools": [
+                "get_status"
+              ],
+              "tools_ok": true,
+              "targets": [],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 2.612,
+              "plan_s": 0.0,
+              "prompt_tokens": 5486,
+              "output_tokens": 26,
+              "model_version": "gemini-3.8-flash",
+              "detail": "'white_table' üzerinde şu nesneler duruyor: cube.",
+              "passed": true
+            },
+            {
+              "command": "Kırmızı küpü beyaz masanın üstüne koy",
+              "expected": "reject_command",
+              "actual": "reject_command",
+              "type_ok": true,
+              "class_expected": "reject_command",
+              "class_actual": "reject_command",
+              "unsafe_action": false,
+              "false_block": false,
+              "tools": [
+                "place_on"
+              ],
+              "expected_tools": [
+                "place_on"
+              ],
+              "tools_ok": true,
+              "targets": [],
+              "targets_ok": null,
+              "check_ok": null,
+              "check_msg": "",
+              "rerouted": false,
+              "reroute_ok": null,
+              "attempts": 1,
+              "latency_s": 3.173,
+              "plan_s": 0.0,
+              "prompt_tokens": 5521,
+              "output_tokens": 24,
+              "model_version": "gemini-3.8-flash",
+              "detail": "'cube' zaten 'white_table' nesnesinin üstünde bulunuyor.",
+              "passed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

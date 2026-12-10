@@ -823,6 +823,161 @@ def test_system_prompt_distinguishes_previous_initial_inside_and_on_top():
     assert "İÇİNE" in txt and "on_top" in txt
 
 
+def test_place_on_rejects_object_larger_than_surface():
+    scene, mem = fresh()
+    ok, res, _ = resolve(scene, mem, call("place_on", target="cube", surface="chair_1"))
+    assert res["type"] == "reject_command" and "sığmaz" in res["reason"], res
+    ok, res, _ = resolve(scene, mem, call("place_on", target="cube", surface="door_yellow"))
+    assert res["type"] == "reject_command" and "sığmaz" in res["reason"], res
+    ok, res, err = resolve(scene, mem, call("place_on", target="cylinder", surface="sphere"))   # eşit boyut sığar
+    assert ok and res["type"] == "action", (res, err)
+
+
+def test_stt_compound_numbers_and_halves():
+    from stt_adapter import normalize_turkish_text as n
+    assert "21 birim" in n("yeşil küreyi yirmi bir birim sağa kaydır")
+    assert "12 birim" in n("on iki birim ileri")
+    assert "20 birim" in n("kırmızı küpü yirmi birim sola")
+    assert "1.5 birim" in n("kırmızı küpü bir buçuk birim sağa kaydır")
+    assert "0.5 birim" in n("yarım birim sağa")
+    assert "bir önceki" in n("küpü bir önceki konumuna al")
+
+
+# ----------------------------------------------------------------- değerlendirme altyapısı testleri
+def test_wilson_ci_known_values():
+    from eval_stats import wilson_ci
+    lo, hi = wilson_ci(72, 75)            # 72/75 = %96
+    assert 0.887 < lo < 0.890 and 0.985 < hi < 0.988, (lo, hi)
+    lo, hi = wilson_ci(0, 10)
+    assert lo == 0.0 and 0.27 < hi < 0.29
+    assert wilson_ci(0, 0) == (0.0, 0.0)
+
+
+def test_percentile_and_mean_sd():
+    from eval_stats import mean_sd, percentile
+    assert percentile([1, 2, 3, 4, 5], 50) == 3
+    assert abs(percentile([1, 2, 3, 4, 5], 95) - 4.8) < 1e-9
+    m, sd = mean_sd([1.0, 2.0, 3.0])
+    assert m == 2.0 and abs(sd - 1.0) < 1e-9
+
+
+def test_mcnemar_exact_matches_hand_computation():
+    from eval_stats import mcnemar_exact
+    a = [True] * 8 + [False] * 2          # A: 8 doğru
+    b = [True] * 5 + [False] * 3 + [True] * 2   # uyuşmayan: A doğru/B yanlış = 3, A yanlış/B doğru = 2
+    r = mcnemar_exact(a, b)
+    assert r["b10"] == 3 and r["b01"] == 2
+    assert abs(r["p"] - 1.0) < 1e-9       # n=5, k=2: 2*P(X<=2)=2*0.5=1.0 -> sınırlandırılır
+    r2 = mcnemar_exact([True] * 10, [False] * 10)
+    assert r2["b10"] == 10 and r2["p"] < 0.003
+
+
+def test_class_metrics_confusion():
+    from eval_stats import class_metrics
+    pairs = [("action", "action"), ("action", "ask_user"), ("ask_user", "ask_user"), ("reject_command", "action")]
+    m = class_metrics(pairs, ["action", "ask_user", "reject_command", "info"])
+    assert m["accuracy"] == 0.5
+    assert m["classes"]["action"]["fp"] == 1 and m["classes"]["action"]["fn"] == 1
+    assert m["confusion"]["reject_command"]["action"] == 1
+
+
+def test_classify_raw_calls_for_no_guard_ablation():
+    from output_guard import classify_raw_calls
+    ask = classify_raw_calls([call("ask_clarification", question="Hangi küp?")])
+    assert ask["type"] == "ask_user" and "Hangi" in ask["question"]
+    rej = classify_raw_calls([call("reject_command", reason="sabit")])
+    assert rej["type"] == "reject_command"
+    inf = classify_raw_calls([call("get_status", topic="positions")])
+    assert inf["type"] == "info"
+    act_ = classify_raw_calls([call("move_object", target="cube", dx=999, dy=0, dz=0)])
+    assert act_["type"] == "action"        # çözücüsüz: sınır aşımı yakalanmaz (guard'ın katkısı)
+    assert classify_raw_calls([])["type"] == "fallback"
+
+
+def test_guard_blocks_what_raw_llm_would_execute():
+    scene, mem = fresh()
+    naive = [call("move_object", target="cube", dx=30, dy=0, dz=0)]
+    from output_guard import classify_raw_calls
+    assert classify_raw_calls(naive)["type"] == "action"
+    ok, res, err = resolve(scene, mem, *naive)
+    assert (not ok) or res["type"] != "action", (ok, res, err)
+
+
+def test_system_prompt_asks_for_vague_quantifiers():
+    from output_guard import build_system_instruction
+    scene, mem = fresh()
+    p = build_system_instruction(scene["objects"], mem.as_dict())
+    assert "MİKTAR BELİRSİZSE SOR" in p and "azıcık" in p and "2.0 birim" in p
+
+
+def test_keyword_baseline_basic_classes():
+    from baseline_keyword import classify
+    assert classify("Kırmızı küpü 3 birim sağa kaydır") == "action"
+    assert classify("Küpü sağa kaydır") == "ask_user"
+    assert classify("Kırmızı küpü patlat") == "reject_command"
+    assert classify("Kırmızı küp nerede?") == "info"
+
+
+def test_heldout_dataset_is_consistent_with_resolver():
+    """Etiketler çözücüyle tutarlı mı (oracle çağrıları); tuzak çağrılar temiz 'action' olarak geçmemeli."""
+    path = os.path.join(HERE, "heldout_dataset.json")
+    if not os.path.exists(path):
+        return
+    import validate_dataset as vd
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    with open(os.path.join(HERE, "mock_scene.json"), "r", encoding="utf-8") as f:
+        scene = json.load(f)
+    ok, fail, skip, problems = vd.validate(data, scene)
+    assert fail == 0, problems[:3]
+    assert skip == 0
+    n = sum(len(data.get(k, [])) for k in vd.tr.SINGLE_CATEGORIES.values()) + len(data["dialogues"])
+    assert n >= 100, n
+
+
+def test_dev_and_heldout_do_not_share_commands():
+    """Veri sızıntısı kontrolü: held-out komutları dev kümesinde birebir bulunmamalı."""
+    hp = os.path.join(HERE, "heldout_dataset.json")
+    if not os.path.exists(hp):
+        return
+
+    def cmds(d):
+        out = set()
+        for k, v in d.items():
+            if k == "dialogues":
+                for dlg in v:
+                    out |= {s["command"].strip().lower() for s in dlg["steps"]}
+            elif isinstance(v, list):
+                out |= {c["command"].strip().lower() for c in v}
+        return out
+    with open(hp, "r", encoding="utf-8") as f:
+        held = cmds(json.load(f))
+    with open(os.path.join(HERE, "test_dataset.json"), "r", encoding="utf-8") as f:
+        dev = cmds(json.load(f))
+    shared = held & dev
+    assert not shared, sorted(shared)
+
+
+def test_wer_basic():
+    from eval_stats import wer
+    assert wer("kırmızı küpü sağa kaydır", "kırmızı küpü sağa kaydır") == 0.0
+    assert abs(wer("kırmızı küpü sağa kaydır", "kırmızı köpü sağa kaydır") - 0.25) < 1e-9
+    assert wer("bir iki", "") == 1.0
+
+
+def test_runner_report_has_coverage_and_plan_latency():
+    import test_runner as tr
+    data = {"action_commands": [{"command": "Kırmızı küpü 3 birim sağa kaydır", "expected_type": "action"}]}
+    resp = tr.make_keyword_responder()
+    scene = copy_scene(BASE_SCENE)
+    res = tr.run_dataset(data, scene, resp, None, 0.0, "keyword", verbose=False)
+    meta = {"date": "x", "model": "m", "model_version": "", "dataset": "d", "dataset_sha256": "h", "split": "dev", "scene": "s",
+            "ablation": "keyword", "prompt_sha256": "p", "guard_sha256": "g", "freeze_status": "f", "python": "3", "genai": "-", "platform": "t"}
+    rep = tr.build_report([res], meta)
+    assert "Kontrol kapsamı" in rep and "Planlama + çarpışma" in rep and "Unity'siz" in rep
+
+
+
 TESTS = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
 
 if __name__ == "__main__":

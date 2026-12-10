@@ -37,6 +37,7 @@ WORKSPACE_BOUNDS = {
     "y": (-10.0, 30.0),
     "z": (-50.0, 50.0),
 }
+FIT_TOL = 0.05            # place_on: nesne tabanı yüzeyden en fazla bu kadar taşabilir
 LIFT_CLEARANCE = 0.6       # place_on sırasında yüzey üstünden güvenli kaldırma payı
 APPROACH_CLEARANCE = 0.5   # move_to / move_next_to hedef nesneye yaklaşma güvenlik payı
 SURFACE_MARGIN = 0.05      # yüzeyde nesneler arası boşluk
@@ -689,6 +690,13 @@ def _resolve_single_call(
         t_max_y = t_center[1] + t_size[1] / 2.0
         s_max_y = s_center[1] + s_size[1] / 2.0
 
+        # Nesne yüzeyden büyükse (ör. 1×1 küp, 0.7×0.8 sandalye oturağına) üstüne oturamaz; devrilirdi.
+        if t_size[0] > s_size[0] + FIT_TOL or t_size[2] > s_size[2] + FIT_TOL:
+            return "reject_command", [], (
+                f"'{t_name}' (taban {round(t_size[0], 2)}×{round(t_size[2], 2)} birim) '{s_name}' yüzeyinden "
+                f"({round(s_size[0], 2)}×{round(s_size[2], 2)} birim) büyük olduğu için üstüne sığmaz."
+            )
+
         spot = _find_free_spot_on_surface(t_obj, s_obj, s_max_y, scene_map)
         if spot is None:
             return "reject_command", [], f"'{s_name}' üzerinde '{t_name}' için boş yer kalmadı."
@@ -1213,8 +1221,10 @@ ARAÇ SEÇİM KURALLARI:
 3. "X'i Y'nin yanına / sağına / soluna / önüne / arkasına" -> move_next_to(target, reference, side)
    (sağ=right, sol=left, ön=front, arka=back, yön yoksa nearest)
 4. "N birim sağa/sola/ileri/geri/yukarı/aşağı"            -> move_object(target, dx, dy, dz)
-   Yönler: sağa +dx, sola -dx, yukarı +dy, aşağı -dy, ileri +dz, geri -dz. Miktar yoksa 2.0 birim al.
+   Yönler: sağa +dx, sola -dx, yukarı +dy, aşağı -dy, ileri +dz, geri -dz. Miktar HİÇ belirtilmemişse (ör. "küpü sağa kaydır") 2.0 birim al.
    Araçlar için dy=0 olmalıdır.
+   MİKTAR BELİRSİZSE SOR: "biraz, azıcık, birkaç, epey, uzağa, öteye, şöyle" gibi ölçülemeyen niceleyiciler varsa sayı UYDURMA;
+   ask_clarification ile kaç birim istendiğini sor. (Hiç niceleyici yoksa 2.0 varsayılanı geçerlidir.)
 4b. "X ile Y'nin yerini değiştir / yer değiştir"             -> swap_positions(object_a, object_b)
 4c. "X'i Y'nin altına koy / yerleştir"                     -> place_under(target, reference)
     ("üstüne" -> place_on; "altına" -> place_under; ikisini karıştırma.)
@@ -1289,6 +1299,44 @@ def _build_contents(types, history: list[dict], user_prompt: str, extra: list[tu
     ]
 
 
+def _accumulate_usage(usage: dict, response) -> None:
+    """Gemini usage_metadata alanlarını (varsa) toplar; model_version'ı kaydeder. Ölçüm başarısız olsa bile çağrıyı bozmaz."""
+    usage["calls"] += 1
+    try:
+        um = getattr(response, "usage_metadata", None)
+        if um is not None:
+            usage["prompt_tokens"] += int(getattr(um, "prompt_token_count", 0) or 0)
+            usage["output_tokens"] += int(getattr(um, "candidates_token_count", 0) or 0)
+            usage["total_tokens"] += int(getattr(um, "total_token_count", 0) or 0)
+        mv = getattr(response, "model_version", None)
+        if mv:
+            usage["model_version"] = str(mv)
+    except Exception:
+        pass
+
+
+def classify_raw_calls(calls: list) -> dict:
+    """
+    Çözücüsüz (ham LLM) sınıflandırma — yalnızca 'output_guard kapalı' ablasyonu içindir.
+    Tüm çağrılar ask_clarification ise ask_user, tümü reject_command ise reject_command, tümü get_status ise info;
+    aksi halde (en az bir eylem aracı varsa) action sayılır. Fizibilite denetimi (sınır, sabit nesne, sığma,
+    çarpışma) YAPILMAZ.
+    """
+    names = [getattr(c, "name", "") or "" for c in calls]
+    summaries = [f"{getattr(c, 'name', '')}({json.dumps(dict(getattr(c, 'args', {}) or {}), ensure_ascii=False)})" for c in calls]
+    if not names:
+        return {"type": "fallback", "message": FALLBACK_MESSAGE, "tool_calls_summary": []}
+    if all(n == "ask_clarification" for n in names):
+        q = " ".join(str(dict(getattr(c, "args", {}) or {}).get("question", "")) for c in calls)
+        return {"type": "ask_user", "question": q, "tool_calls_summary": summaries}
+    if all(n == "reject_command" for n in names):
+        r = " ".join(str(dict(getattr(c, "args", {}) or {}).get("reason", "")) for c in calls)
+        return {"type": "reject_command", "reason": r, "tool_calls_summary": summaries}
+    if all(n == "get_status" for n in names):
+        return {"type": "info", "message": "(ham get_status)", "tool_calls_summary": summaries}
+    return {"type": "action", "actions": [], "tool_calls_summary": summaries}
+
+
 def generate_validated_response(
     client,
     model_name: str,
@@ -1299,6 +1347,7 @@ def generate_validated_response(
     memory: Optional[dict] = None,
     max_retries: int = 2,
     retry_wait_base: float = 1.0,
+    guard: bool = True,
 ) -> dict:
     """
     Gemini yerel Function Calling (mode='ANY', otomatik çağırma kapalı) çağrısını
@@ -1310,6 +1359,7 @@ def generate_validated_response(
     last_error = ""
     api_failure_count = 0
     extra_turns: list[tuple[str, str]] = []
+    usage: dict = {"prompt_tokens": 0, "output_tokens": 0, "total_tokens": 0, "calls": 0, "model_version": ""}
 
     config = types.GenerateContentConfig(
         system_instruction=system_instruction,
@@ -1326,6 +1376,7 @@ def generate_validated_response(
         try:
             response = client.models.generate_content(model=model_name, contents=contents, config=config)
             calls = list(response.function_calls or [])
+            _accumulate_usage(usage, response)
         except Exception as api_err:  # ağ, kota, anahtar, model adı hatası...
             api_failure_count += 1
             last_error = f"API çağrı hatası: {api_err}"
@@ -1336,12 +1387,20 @@ def generate_validated_response(
                 time.sleep(wait)
             continue
 
+        if not guard:
+            # ABLASYON: çözücü/doğrulama kapalı. Ham model çağrısı yalnızca sınıflandırılır (retry/onarım yok).
+            raw = classify_raw_calls(calls)
+            raw["_attempts"] = attempt
+            raw["_usage"] = usage
+            return raw
+
         ok, parsed, err_msg = resolve_and_validate_function_calls(calls, scene_objects, memory)
         if ok and parsed is not None:
             if attempt > 1:
                 print(f"[OutputGuard] Çıktı {attempt}. denemede otomatik onarıldı (Self-Healing).")
             parsed["_raw_json"] = json.dumps(parsed, ensure_ascii=False)
             parsed["_attempts"] = attempt
+            parsed["_usage"] = usage
             return parsed
 
         last_error = err_msg
@@ -1362,7 +1421,7 @@ def generate_validated_response(
 
     if api_failure_count == total_attempts:
         print(f"[OutputGuard API Error] Tüm denemeler API/ağ hatası ile sonuçlandı: {last_error}")
-        return {"type": "api_error", "message": API_ERROR_MESSAGE, "error_detail": last_error, "_attempts": total_attempts}
+        return {"type": "api_error", "message": API_ERROR_MESSAGE, "error_detail": last_error, "_attempts": total_attempts, "_usage": usage}
 
     print(f"[OutputGuard Fallback] {total_attempts} denemede de geçerli yanıt alınamadı. Son hata: {last_error}")
-    return {"type": "fallback", "message": FALLBACK_MESSAGE, "error_detail": last_error, "_attempts": total_attempts}
+    return {"type": "fallback", "message": FALLBACK_MESSAGE, "error_detail": last_error, "_attempts": total_attempts, "_usage": usage}

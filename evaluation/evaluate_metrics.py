@@ -1,3 +1,7 @@
+"""LEGACY (v1) değerlendirme betiği: 4 nesneli sahne, tek turlu, ayrı sınıflandırma prompt'u (confidence_scores).
+Ara rapordaki 75 senaryolu sonuçların kaynağıdır. Yeni değerlendirme (11 nesneli sahne, gerçek ajan hattı,
+dev/held-out ayrımı, GA, ablasyon) için kökteki test_runner.py kullanılır.
+"""
 import json
 import os
 import time
@@ -20,7 +24,9 @@ from google.genai import types
 # ---------------------------------------------------------
 # 1. KONFİGÜRASYON
 # ---------------------------------------------------------
-GEMINI_API_KEY = "BURAYA_API_KEY_YAZIN"  # <-- Kendi API anahtarını yapıştır
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()  # anahtarı koda yazmayın: set GEMINI_API_KEY=...
+if not GEMINI_API_KEY:
+    raise SystemExit("GEMINI_API_KEY ortam değişkeni tanımlı değil.")
 MODEL_NAME = "gemini-3.8-flash"  # Kullandığın model adını buraya yaz (örn: gemini-2.5-flash veya gemini-2.0-flash)
 
 client = genai.Client(api_key=GEMINI_API_KEY)

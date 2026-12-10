@@ -121,6 +121,14 @@ def normalize_turkish_text(raw_text: str) -> str:
 
     # 2. Yazıyla algılanan sayıları rakama dönüştür
     #    "bir önceki konumuna" gibi deyimlerde "bir" sayı değildir; dönüştürülmez.
+    # Bileşik sayılar: "yirmi bir" -> 21, "on iki" -> 12, "otuz" -> 30 (tek tek çevrilirse "20 1" gibi bozulurdu)
+    units = {"bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9}
+    tens = {"on": 10, "yirmi": 20, "otuz": 30, "kırk": 40, "elli": 50}
+    cleaned = re.sub(
+        r"\b(on|yirmi|otuz|kırk|elli)\b(?:\s+(bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz)\b)?",
+        lambda m: str(tens[m.group(1)] + (units[m.group(2)] if m.group(2) else 0)),
+        cleaned,
+    )
     number_map = {
         r"\bbir\b(?!\s+(?:önceki|daha|kez|kere|tane))": "1",
         r"\biki\b": "2",
@@ -135,6 +143,10 @@ def normalize_turkish_text(raw_text: str) -> str:
     }
     for word_pattern, digit in number_map.items():
         cleaned = re.sub(word_pattern, digit, cleaned)
+
+    # "bir buçuk" -> 1.5, "iki buçuk" -> 2.5, "yarım birim" -> 0.5 birim
+    cleaned = re.sub(r"\b(\d+)\s+buçuk\b", r"\1.5", cleaned)
+    cleaned = re.sub(r"\byarım\b", "0.5", cleaned)
 
     # 3. "birim" kelimesinin "1" veya birleşik yazılma hatalarını düzelt
     cleaned = re.sub(r"\bkibirim\b", "2 birim", cleaned)

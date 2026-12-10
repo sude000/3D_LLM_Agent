@@ -1,0 +1,1 @@
+Bu klasör eski mimariye ait dosyaları içerir (server.py: ara rapordaki tek komutlu, structured-output tabanlı sürüm). Güncel ajan app.py + output_guard.py ile çalışır. Güncel testler kökteki test_runner.py ve test_offline.py ile yapılır.
