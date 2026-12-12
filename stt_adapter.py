@@ -42,6 +42,33 @@ DOMAIN_INITIAL_PROMPT = (
 )
 
 
+# --- Sessizlik / düşük güven koruması --------------------------------------------------------
+# Canlı testte (L9) tamamen sessiz kayıt, domain ipucu cümlelerine benzeyen bir komut olarak
+# yazıya döküldü. Whisper sessizlikte ipucu metnini 'hayal edebilir'; bu yüzden ses enerjisi ve
+# segment güveni kontrol edilir. Eşikler muhafazakârdır: düşük sesli ama gerçek konuşma geçer.
+SILENCE_RMS_THRESHOLD = 0.004      # 16 kHz float32 [-1, 1] ölçeğinde; ortam gürültüsü genelde <0.003
+NO_SPEECH_PROB_LIMIT = 0.6
+AVG_LOGPROB_LIMIT = -1.0
+
+
+def audio_is_silent(audio: np.ndarray) -> bool:
+    """Kayıt (neredeyse) tamamen sessizse True. Boş dizi de sessiz sayılır."""
+    if audio is None or len(audio) == 0:
+        return True
+    return float(np.sqrt(np.mean(np.square(audio.astype(np.float32))))) < SILENCE_RMS_THRESHOLD
+
+
+def segments_unreliable(result: dict) -> bool:
+    """Whisper segmentlerinin tümü 'konuşma yok' ve düşük güven işaretliyorsa True (hayal ürünü metin)."""
+    segs = result.get("segments") or []
+    if not segs:
+        return False  # segment bilgisi yoksa karar vermeyiz; metin boşsa zaten reddedilir
+    return all(
+        float(sg.get("no_speech_prob", 0.0)) > NO_SPEECH_PROB_LIMIT and float(sg.get("avg_logprob", 0.0)) < AVG_LOGPROB_LIMIT
+        for sg in segs
+    )
+
+
 def _load_audio_without_external_ffmpeg(file: str, sr: int = 16000) -> np.ndarray:
     """Ses dosyasını doğrudan 16 kHz mono float32 numpy dizisine çevirir."""
     import subprocess
@@ -192,6 +219,9 @@ def transcribe_audio(audio_filepath: str) -> tuple[bool, str]:
 
     try:
         audio_array = _load_audio_without_external_ffmpeg(audio_filepath)
+        if audio_is_silent(audio_array):
+            print("[STT] Kayıt sessiz; Whisper çalıştırılmadı.")
+            return False, "Seste anlaşılır bir konuşma tespit edilemedi."
         result = model.transcribe(
             audio_array,
             language="tr",
@@ -206,7 +236,9 @@ def transcribe_audio(audio_filepath: str) -> tuple[bool, str]:
         LAST_RAW_TRANSCRIPT = raw_transcript
         print(f"[STT Ham Çıktı] '{raw_transcript}'")
 
-        if not raw_transcript:
+        if not raw_transcript or segments_unreliable(result):
+            if raw_transcript:
+                print(f"[STT] Düşük güvenli segmentler (konuşma yok olasılığı yüksek) reddedildi: '{raw_transcript}'")
             return False, "Seste anlaşılır bir konuşma tespit edilemedi."
 
         normalized = normalize_turkish_text(raw_transcript)

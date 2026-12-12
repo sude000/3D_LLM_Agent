@@ -978,6 +978,23 @@ def test_runner_report_has_coverage_and_plan_latency():
 
 
 
+def test_stt_silence_and_low_confidence_guards():
+    import numpy as np
+    import stt_adapter as st
+    assert st.audio_is_silent(np.zeros(16000, dtype=np.float32))
+    assert st.audio_is_silent(np.array([], dtype=np.float32))
+    rng = np.random.default_rng(0)
+    assert st.audio_is_silent((rng.standard_normal(16000) * 0.001).astype(np.float32))      # ortam gürültüsü
+    assert not st.audio_is_silent((rng.standard_normal(16000) * 0.05).astype(np.float32))   # konuşma düzeyi
+    halluc = {"segments": [{"no_speech_prob": 0.9, "avg_logprob": -1.8}]}
+    real = {"segments": [{"no_speech_prob": 0.05, "avg_logprob": -0.3}]}
+    mixed = {"segments": [{"no_speech_prob": 0.9, "avg_logprob": -1.8}, {"no_speech_prob": 0.1, "avg_logprob": -0.4}]}
+    assert st.segments_unreliable(halluc)
+    assert not st.segments_unreliable(real)
+    assert not st.segments_unreliable(mixed)
+    assert not st.segments_unreliable({})
+
+
 TESTS = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
 
 if __name__ == "__main__":

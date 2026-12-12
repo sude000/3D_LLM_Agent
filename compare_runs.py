@@ -28,7 +28,19 @@ def load(path: str) -> tuple[dict, list[tuple[str, bool, bool]]]:
     return data["meta"], rows
 
 
+def _expand(args: list[str]) -> list[str]:
+    """Windows'ta kabuk '*' karakterini açmaz; burada kendimiz açarız (en yeni dosya sonda kalır)."""
+    import glob
+
+    out: list[str] = []
+    for a in args:
+        hits = sorted(glob.glob(a))
+        out.extend(hits if hits else [a])
+    return out
+
+
 def main() -> None:
+    sys.argv = [sys.argv[0]] + _expand(sys.argv[1:])
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
     ref_meta, ref = load(sys.argv[1])
