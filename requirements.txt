@@ -1,13 +1,17 @@
+# Deneyler Python 3.12.4 / Windows 11 üzerinde, aşağıdaki sürümlerle yapıldı.
 # Çekirdek (ajan + arayüz)
-google-genai>=1.0
-pydantic>=2.0
-websockets>=12.0
-gradio>=4.0
-numpy>=1.24
-# Sesli komut (isteğe bağlı)
-openai-whisper
-imageio-ffmpeg
-# Eski değerlendirme betikleri (evaluation/evaluate_*.py); yeni test_runner.py bunlara ihtiyaç duymaz
+google-genai==3.6.1
+pydantic==2.14.4
+websockets==17.4
+gradio==6.32.0
+numpy==2.5.5
+
+# Sesli komut (isteğe bağlı). torch, openai-whisper ile birlikte kurulur (denenen: torch 2.15.0).
+openai-whisper==20250625
+imageio-ffmpeg==0.8.1
+
+# Yalnızca eski (v1) değerlendirme betikleri için: evaluation/v1/evaluate_*.py
+# Güncel test_runner.py bunlara ihtiyaç duymaz.
 scikit-learn
 matplotlib
 seaborn

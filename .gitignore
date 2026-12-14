@@ -41,3 +41,11 @@ env/
 
 # Büyük 3D Model / Doku / Paket Arşivleri (İhtiyaca göre)
 *.unitypackage
+
+# Lisanslı asset paketleri ve özel içerikler (gereksiz dosyaları hariç tutmak için)
+UnityClient/Assets/Ezereal Assets/
+UnityClient/Assets/Ezereal Assets.meta
+UnityClient/Assets/Free Wood Door Pack/
+UnityClient/Assets/Free Wood Door Pack.meta
+UnityClient/Assets/Tables and Chairs/
+UnityClient/Assets/Tables and Chairs.meta

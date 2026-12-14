@@ -7,7 +7,7 @@ using UnityEngine;
 using NativeWebSocket;
 
 // ------------------------------------------------------------------
-// JSON veri sınıfları (Unity JsonUtility ile uyumlu)
+// JSON veri sÄ±nÄ±flarÄ± (Unity JsonUtility ile uyumlu)
 // ------------------------------------------------------------------
 [Serializable]
 public class SingleCommand
@@ -15,7 +15,7 @@ public class SingleCommand
     public string action;
     public string target;
     public float[] pos;
-    public int group;   // 0: tek başına; aynı (sıfırdan farklı) değerli ardışık adımlar EŞZAMANLI oynatılır
+    public int group;   // 0: tek baÅŸÄ±na; aynÄ± (sÄ±fÄ±rdan farklÄ±) deÄŸerli ardÄ±ÅŸÄ±k adÄ±mlar EÅZAMANLI oynatÄ±lÄ±r
 }
 
 [Serializable]
@@ -44,7 +44,7 @@ public class SceneStateData
     public List<ObjectState> objects = new List<ObjectState>();
 }
 
-/// <summary>Python'a gönderilen eylem sonucu geri bildirimi.</summary>
+/// <summary>Python'a gÃ¶nderilen eylem sonucu geri bildirimi.</summary>
 [Serializable]
 public class ActionResultData
 {
@@ -55,7 +55,7 @@ public class ActionResultData
     public string message = "";
 }
 
-/// <summary>Python'a "komutu aldım, tahmini süre X sn" bildirimi (Python bekleme süresini buna göre ayarlar).</summary>
+/// <summary>Python'a "komutu aldÄ±m, tahmini sÃ¼re X sn" bildirimi (Python bekleme sÃ¼resini buna gÃ¶re ayarlar).</summary>
 [Serializable]
 public class ActionAckData
 {
@@ -64,45 +64,45 @@ public class ActionAckData
     public float estimated_seconds;
 }
 
-/// <summary>Otomatik renk tespitini nesne bazında ezmek için (ör. dokulu prefab'lar).</summary>
+/// <summary>Otomatik renk tespitini nesne bazÄ±nda ezmek iÃ§in (Ã¶r. dokulu prefab'lar).</summary>
 [Serializable]
 public class ColorOverride
 {
-    public string objectName;   // örn. round_table
-    public string color;        // örn. kahverengi
+    public string objectName;   // Ã¶rn. round_table
+    public string color;        // Ã¶rn. kahverengi
 }
 
 /// <summary>
-/// Python ajanı ile WebSocket üzerinden haberleşir:
-///   - Bağlanınca ve her eylem paketinden sonra sahne durumunu (scene_state) gönderir.
-///   - Gelen eylem paketlerini (move) sırayla, yumuşak hareketle uygular.
+/// Python ajanÄ± ile WebSocket Ã¼zerinden haberleÅŸir:
+///   - BaÄŸlanÄ±nca ve her eylem paketinden sonra sahne durumunu (scene_state) gÃ¶nderir.
+///   - Gelen eylem paketlerini (move) sÄ±rayla, yumuÅŸak hareketle uygular.
 ///   - Her paketten sonra eylem sonucunu (action_result) bildirir.
 /// </summary>
 public class WebSocketClient : MonoBehaviour
 {
-    [Header("Bağlantı")]
+    [Header("BaÄŸlantÄ±")]
     public string serverUrl = "ws://localhost:8080";
     [Min(0.5f)] public float reconnectDelaySeconds = 3f;
 
-    [Header("Etkileşimli Nesneler Listesi")]
+    [Header("EtkileÅŸimli Nesneler Listesi")]
     public List<GameObject> interactiveObjects = new List<GameObject>();
 
     [Header("Hareket Animasyonu")]
-    [Tooltip("Kapalıysa nesneler anında ışınlanır.")]
+    [Tooltip("KapalÄ±ysa nesneler anÄ±nda Ä±ÅŸÄ±nlanÄ±r.")]
     public bool smoothMovement = true;
     [Min(0.1f)] public float moveSpeed = 8f;            // birim / saniye
     [Min(0.05f)] public float minStepDuration = 0.15f;  // sn
     [Min(0.1f)] public float maxStepDuration = 1.2f;    // sn
-    [Tooltip("Bir paketin toplam animasyon süresi bu değeri aşarsa adımlar orantılı hızlandırılır.")]
+    [Tooltip("Bir paketin toplam animasyon sÃ¼resi bu deÄŸeri aÅŸarsa adÄ±mlar orantÄ±lÄ± hÄ±zlandÄ±rÄ±lÄ±r.")]
     [Min(1f)] public float maxTotalDuration = 8f;       // sn
     [Min(0f)] public float pauseBetweenSteps = 0.05f;   // sn
 
     [Header("Otomatik Senkron")]
-    [Tooltip("Sahnede (ör. editörde elle) bir şey değişirse yeni durumu Python'a kendiliğinden gönderir. 0 = kapalı.")]
+    [Tooltip("Sahnede (Ã¶r. editÃ¶rde elle) bir ÅŸey deÄŸiÅŸirse yeni durumu Python'a kendiliÄŸinden gÃ¶nderir. 0 = kapalÄ±.")]
     [Min(0f)] public float autoSyncSeconds = 1f;
 
     [Header("Renk Tespiti")]
-    [Tooltip("Otomatik tespit yanlışsa nesne adına göre rengi elle belirleyin (ör. round_table -> kahverengi).")]
+    [Tooltip("Otomatik tespit yanlÄ±ÅŸsa nesne adÄ±na gÃ¶re rengi elle belirleyin (Ã¶r. round_table -> kahverengi).")]
     public List<ColorOverride> colorOverrides = new List<ColorOverride>();
 
     private WebSocket websocket;
@@ -119,11 +119,11 @@ public class WebSocketClient : MonoBehaviour
     private bool IsOpen => websocket != null && websocket.State == WebSocketState.Open;
 
     // ------------------------------------------------------------------
-    // YAŞAM DÖNGÜSÜ
+    // YAÅAM DÃ–NGÃœSÃœ
     // ------------------------------------------------------------------
     private void Awake()
     {
-        // Editör/uygulama odak dışındayken (tarayıcıdaki Gradio panelini kullanırken) Unity durmasın
+        // EditÃ¶r/uygulama odak dÄ±ÅŸÄ±ndayken (tarayÄ±cÄ±daki Gradio panelini kullanÄ±rken) Unity durmasÄ±n
         Application.runInBackground = true;
     }
 
@@ -138,7 +138,7 @@ public class WebSocketClient : MonoBehaviour
 #if !UNITY_WEBGL || UNITY_EDITOR
         websocket?.DispatchMessageQueue();
 #endif
-        // Ağ thread'inden gelen istekler Unity API'sine yalnızca ana thread'de dokunur
+        // AÄŸ thread'inden gelen istekler Unity API'sine yalnÄ±zca ana thread'de dokunur
         if (sendStateRequested && IsOpen)
         {
             sendStateRequested = false;
@@ -155,9 +155,9 @@ public class WebSocketClient : MonoBehaviour
             if (next != null) StartCoroutine(ExecuteMessage(next));
         }
 
-        // Elle yapılan değişiklikleri (editörde sürükleme vb.) fark et ve Python'a bildir.
-        // Paket kuyruktan alındıktan SONRA kontrol edilir: eylem paketiyle aynı karede eski durum göndermez.
-        // Hareket sürerken ve değişiklik yoksa göndermez (Python'un eylem sonrası bekleme mantığını bozmaz).
+        // Elle yapÄ±lan deÄŸiÅŸiklikleri (editÃ¶rde sÃ¼rÃ¼kleme vb.) fark et ve Python'a bildir.
+        // Paket kuyruktan alÄ±ndÄ±ktan SONRA kontrol edilir: eylem paketiyle aynÄ± karede eski durum gÃ¶ndermez.
+        // Hareket sÃ¼rerken ve deÄŸiÅŸiklik yoksa gÃ¶ndermez (Python'un eylem sonrasÄ± bekleme mantÄ±ÄŸÄ±nÄ± bozmaz).
         if (autoSyncSeconds > 0f && IsOpen && !isExecuting && Time.unscaledTime >= nextAutoSync)
         {
             nextAutoSync = Time.unscaledTime + autoSyncSeconds;
@@ -191,7 +191,7 @@ public class WebSocketClient : MonoBehaviour
             string key = go.name.ToLowerInvariant();
             if (lookup.ContainsKey(key))
             {
-                Debug.LogWarning($"[Unity] Aynı isimde birden fazla nesne var: '{go.name}'. Nesne adları benzersiz olmalı.");
+                Debug.LogWarning($"[Unity] AynÄ± isimde birden fazla nesne var: '{go.name}'. Nesne adlarÄ± benzersiz olmalÄ±.");
                 continue;
             }
             lookup[key] = go;
@@ -199,7 +199,7 @@ public class WebSocketClient : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    // BAĞLANTI (tek döngü: kopunca bekle, yeniden bağlan)
+    // BAÄLANTI (tek dÃ¶ngÃ¼: kopunca bekle, yeniden baÄŸlan)
     // ------------------------------------------------------------------
     private async Task ConnectLoop()
     {
@@ -209,11 +209,11 @@ public class WebSocketClient : MonoBehaviour
 
             websocket.OnOpen += () =>
             {
-                Debug.Log("[Unity] WebSocket bağlantısı başarılı.");
+                Debug.Log("[Unity] WebSocket baÄŸlantÄ±sÄ± baÅŸarÄ±lÄ±.");
                 sendStateRequested = true;
             };
-            websocket.OnError += (e) => Debug.LogWarning("[Unity] WebSocket hatası: " + e);
-            websocket.OnClose += (code) => Debug.LogWarning("[Unity] WebSocket kapandı: " + code);
+            websocket.OnError += (e) => Debug.LogWarning("[Unity] WebSocket hatasÄ±: " + e);
+            websocket.OnClose += (code) => Debug.LogWarning("[Unity] WebSocket kapandÄ±: " + code);
             websocket.OnMessage += (bytes) =>
             {
                 string message = Encoding.UTF8.GetString(bytes);
@@ -223,16 +223,16 @@ public class WebSocketClient : MonoBehaviour
 
             try
             {
-                // NativeWebSocket: bağlantı kapanana kadar bu çağrı geri dönmez
+                // NativeWebSocket: baÄŸlantÄ± kapanana kadar bu Ã§aÄŸrÄ± geri dÃ¶nmez
                 await websocket.Connect();
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[Unity] Bağlanılamadı: " + ex.Message);
+                Debug.LogWarning("[Unity] BaÄŸlanÄ±lamadÄ±: " + ex.Message);
             }
 
             if (isQuitting) break;
-            Debug.Log($"[Unity] {reconnectDelaySeconds:0.#} sn sonra yeniden bağlanılacak...");
+            Debug.Log($"[Unity] {reconnectDelaySeconds:0.#} sn sonra yeniden baÄŸlanÄ±lacak...");
             await Task.Delay(TimeSpan.FromSeconds(reconnectDelaySeconds));
         }
     }
@@ -245,23 +245,23 @@ public class WebSocketClient : MonoBehaviour
         }
         catch (Exception ex)
         {
-            Debug.LogWarning("[Unity] Mesaj gönderilemedi: " + ex.Message);
+            Debug.LogWarning("[Unity] Mesaj gÃ¶nderilemedi: " + ex.Message);
         }
     }
 
     private async Task SendSceneStateAsync()
     {
-        string json = GetSceneStateJson();   // Unity API: ana thread'de üretilir
+        string json = GetSceneStateJson();   // Unity API: ana thread'de Ã¼retilir
         lastStateJson = json;
         await SendTextSafe(json);
-        Debug.Log("[Unity] Sahne durumu Python'a gönderildi: " + json);
+        Debug.Log("[Unity] Sahne durumu Python'a gÃ¶nderildi: " + json);
     }
 
-    [ContextMenu("Sahne durumunu şimdi gönder")]
+    [ContextMenu("Sahne durumunu ÅŸimdi gÃ¶nder")]
     public void SendSceneStateToPython() => _ = SendSceneStateAsync();
 
     // ------------------------------------------------------------------
-    // EYLEM İŞLEME (sıralı, tek seferde bir paket)
+    // EYLEM Ä°ÅLEME (sÄ±ralÄ±, tek seferde bir paket)
     // ------------------------------------------------------------------
     private IEnumerator ExecuteMessage(string json)
     {
@@ -276,10 +276,10 @@ public class WebSocketClient : MonoBehaviour
         catch (Exception ex)
         {
             result.ok = false;
-            result.message = "JSON ayrıştırılamadı: " + ex.Message;
+            result.message = "JSON ayrÄ±ÅŸtÄ±rÄ±lamadÄ±: " + ex.Message;
         }
 
-        // Python komuttan önce güncel sahneyi ister
+        // Python komuttan Ã¶nce gÃ¼ncel sahneyi ister
         if (data != null && data.type == "request_scene_state")
         {
             sendStateRequested = true;
@@ -292,7 +292,7 @@ public class WebSocketClient : MonoBehaviour
             result.total = data.actions.Count;
             var errors = new List<string>();
 
-            // Toplam süreyi tahmin et, gerekirse hızlandır ve Python'a bildir
+            // Toplam sÃ¼reyi tahmin et, gerekirse hÄ±zlandÄ±r ve Python'a bildir
             float durationScale = 1f;
             float estimated = EstimateTotalDuration(data.actions);
             if (estimated > maxTotalDuration)
@@ -305,7 +305,7 @@ public class WebSocketClient : MonoBehaviour
             int i = 0;
             while (i < data.actions.Count)
             {
-                // Aynı (sıfırdan farklı) gruptaki ardışık adımları topla: taşıyıcı + üstündeki nesneler tek parça gider
+                // AynÄ± (sÄ±fÄ±rdan farklÄ±) gruptaki ardÄ±ÅŸÄ±k adÄ±mlarÄ± topla: taÅŸÄ±yÄ±cÄ± + Ã¼stÃ¼ndeki nesneler tek parÃ§a gider
                 int g = data.actions[i] != null ? data.actions[i].group : 0;
                 int end = i + 1;
                 if (g != 0)
@@ -329,7 +329,7 @@ public class WebSocketClient : MonoBehaviour
                 }
 
                 foreach (var kv in batch)
-                    Debug.Log($"[Unity] Adım {i + 1}/{data.actions.Count}: {kv.Key.name} {kv.Value} kaydırıldı. Yeni konum: {kv.Key.transform.position}");
+                    Debug.Log($"[Unity] AdÄ±m {i + 1}/{data.actions.Count}: {kv.Key.name} {kv.Value} kaydÄ±rÄ±ldÄ±. Yeni konum: {kv.Key.transform.position}");
                 result.executed += batch.Count;
                 i = end;
 
@@ -342,12 +342,12 @@ public class WebSocketClient : MonoBehaviour
         }
         else if (result.ok)
         {
-            // Eylem içermeyen mesaj (ör. başka tür paket): yok say
+            // Eylem iÃ§ermeyen mesaj (Ã¶r. baÅŸka tÃ¼r paket): yok say
             isExecuting = false;
             yield break;
         }
 
-        // Dönüşümlerin/Bounds'un güncellenmesi için bir kare bekle, sonra sonucu ve güncel sahneyi bildir
+        // DÃ¶nÃ¼ÅŸÃ¼mlerin/Bounds'un gÃ¼ncellenmesi iÃ§in bir kare bekle, sonra sonucu ve gÃ¼ncel sahneyi bildir
         yield return null;
         _ = SendTextSafe(JsonUtility.ToJson(result));
         _ = SendSceneStateAsync();
@@ -361,20 +361,20 @@ public class WebSocketClient : MonoBehaviour
         offset = Vector3.zero;
         if (cmd == null || cmd.action != "move")
         {
-            errors.Add($"adım {index + 1}: desteklenmeyen eylem");
+            errors.Add($"adÄ±m {index + 1}: desteklenmeyen eylem");
             return false;
         }
         if (string.IsNullOrEmpty(cmd.target) ||
             !lookup.TryGetValue(cmd.target.ToLowerInvariant(), out obj) || obj == null)
         {
-            errors.Add($"adım {index + 1}: '{cmd.target}' nesnesi bulunamadı");
+            errors.Add($"adÄ±m {index + 1}: '{cmd.target}' nesnesi bulunamadÄ±");
             return false;
         }
         if (cmd.pos == null || cmd.pos.Length != 3 ||
             float.IsNaN(cmd.pos[0]) || float.IsNaN(cmd.pos[1]) || float.IsNaN(cmd.pos[2]) ||
             float.IsInfinity(cmd.pos[0]) || float.IsInfinity(cmd.pos[1]) || float.IsInfinity(cmd.pos[2]))
         {
-            errors.Add($"adım {index + 1}: pos geçersiz");
+            errors.Add($"adÄ±m {index + 1}: pos geÃ§ersiz");
             return false;
         }
         offset = new Vector3(cmd.pos[0], cmd.pos[1], cmd.pos[2]);
@@ -397,7 +397,7 @@ public class WebSocketClient : MonoBehaviour
         foreach (SingleCommand c in actions)
         {
             if (c == null || c.pos == null || c.pos.Length != 3) continue;
-            // Eşzamanlı grubun yalnızca ilk adımı süreye eklenir (grup üyeleri aynı ötelemeyi birlikte yapar)
+            // EÅŸzamanlÄ± grubun yalnÄ±zca ilk adÄ±mÄ± sÃ¼reye eklenir (grup Ã¼yeleri aynÄ± Ã¶telemeyi birlikte yapar)
             if (c.group != 0 && c.group == prevGroup) continue;
             prevGroup = c.group;
             total += StepDuration(new Vector3(c.pos[0], c.pos[1], c.pos[2]).magnitude) + pauseBetweenSteps;
@@ -407,7 +407,7 @@ public class WebSocketClient : MonoBehaviour
 
     private IEnumerator MoveRoutine(GameObject obj, Vector3 offset, float durationScale = 1f)
     {
-        // Fizik motoru animasyonla çakışmasın: hareket süresince kinematik yap
+        // Fizik motoru animasyonla Ã§akÄ±ÅŸmasÄ±n: hareket sÃ¼resince kinematik yap
         Rigidbody rb = obj.GetComponent<Rigidbody>();
         bool wasKinematic = false;
         if (rb != null)
@@ -480,7 +480,7 @@ public class WebSocketClient : MonoBehaviour
 
     private static float R(float v) => (float)Math.Round(v, 3);
 
-    /// <summary>Tek veya çok parçalı (prefab) nesnenin dünya koordinatındaki birleşik sınırları.</summary>
+    /// <summary>Tek veya Ã§ok parÃ§alÄ± (prefab) nesnenin dÃ¼nya koordinatÄ±ndaki birleÅŸik sÄ±nÄ±rlarÄ±.</summary>
     private Bounds GetCombinedBounds(GameObject obj)
     {
         Renderer[] renderers = obj.GetComponentsInChildren<Renderer>();
@@ -506,24 +506,24 @@ public class WebSocketClient : MonoBehaviour
     {
         if (n.Contains("truck") || n.Contains("car") || n.Contains("vehicle") || n.Contains("araba") || n.Contains("kamyon")) return "vehicle";
         if (n.Contains("table") || n.Contains("masa")) return "table";
-        if (n.Contains("door") || n.Contains("kapı") || n.Contains("kapi")) return "door";
+        if (n.Contains("door") || n.Contains("kapÄ±") || n.Contains("kapi")) return "door";
         if (n.Contains("chair") || n.Contains("sandalye")) return "chair";
         return "object";
     }
 
-    // Sabit mobilya ve yapı elemanları (masa, kapı) hareket ettirilemez
+    // Sabit mobilya ve yapÄ± elemanlarÄ± (masa, kapÄ±) hareket ettirilemez
     private bool InferMovable(string kind) => !(kind == "table" || kind == "door");
 
     // ------------------------------------------------------------------
-    // RENK TESPİTİ
-    // Öncelik: nesne adındaki renk kelimesi -> malzeme rengi (HSV) -> malzeme adındaki renk kelimesi
-    // (Alt dize yerine kelime eşleşmesi: "colored" içindeki "red" yanlış eşleşmesi önlenir.)
+    // RENK TESPÄ°TÄ°
+    // Ã–ncelik: nesne adÄ±ndaki renk kelimesi -> malzeme rengi (HSV) -> malzeme adÄ±ndaki renk kelimesi
+    // (Alt dize yerine kelime eÅŸleÅŸmesi: "colored" iÃ§indeki "red" yanlÄ±ÅŸ eÅŸleÅŸmesi Ã¶nlenir.)
     // ------------------------------------------------------------------
     private static readonly string[][] ColorWords =
     {
-        new[] { "yellow", "sarı" }, new[] { "sari", "sarı" }, new[] { "brown", "kahverengi" }, new[] { "kahverengi", "kahverengi" },
-        new[] { "white", "beyaz" }, new[] { "beyaz", "beyaz" }, new[] { "red", "kırmızı" }, new[] { "kirmizi", "kırmızı" },
-        new[] { "blue", "mavi" }, new[] { "mavi", "mavi" }, new[] { "green", "yeşil" }, new[] { "yesil", "yeşil" },
+        new[] { "yellow", "sarÄ±" }, new[] { "sari", "sarÄ±" }, new[] { "brown", "kahverengi" }, new[] { "kahverengi", "kahverengi" },
+        new[] { "white", "beyaz" }, new[] { "beyaz", "beyaz" }, new[] { "red", "kÄ±rmÄ±zÄ±" }, new[] { "kirmizi", "kÄ±rmÄ±zÄ±" },
+        new[] { "blue", "mavi" }, new[] { "mavi", "mavi" }, new[] { "green", "yeÅŸil" }, new[] { "yesil", "yeÅŸil" },
         new[] { "black", "siyah" }, new[] { "siyah", "siyah" }, new[] { "gray", "gri" }, new[] { "grey", "gri" }, new[] { "gri", "gri" },
         new[] { "orange", "turuncu" }, new[] { "turuncu", "turuncu" }, new[] { "purple", "mor" }, new[] { "mor", "mor" },
     };
@@ -539,7 +539,7 @@ public class WebSocketClient : MonoBehaviour
 
     private readonly Dictionary<Material, Color?> textureColorCache = new Dictionary<Material, Color?>();
 
-    /// <summary>Malzemenin ana dokusunun ortalama rengi (okunabilir olması gerekmez; RenderTexture ile örneklenir).</summary>
+    /// <summary>Malzemenin ana dokusunun ortalama rengi (okunabilir olmasÄ± gerekmez; RenderTexture ile Ã¶rneklenir).</summary>
     private Color? AverageTextureColor(Material mat)
     {
         if (textureColorCache.TryGetValue(mat, out Color? cached)) return cached;
@@ -572,7 +572,7 @@ public class WebSocketClient : MonoBehaviour
         }
         catch (Exception ex)
         {
-            Debug.LogWarning("[Unity] Doku rengi okunamadı: " + ex.Message);
+            Debug.LogWarning("[Unity] Doku rengi okunamadÄ±: " + ex.Message);
         }
         finally
         {
@@ -594,7 +594,7 @@ public class WebSocketClient : MonoBehaviour
         string byName = ColorFromWords(obj.name);
         if (byName != null) return byName;
 
-        // Nesnenin en büyük (gövde) renderer'ı: kamyonda tekerlek yerine kasa okunur
+        // Nesnenin en bÃ¼yÃ¼k (gÃ¶vde) renderer'Ä±: kamyonda tekerlek yerine kasa okunur
         Renderer main = null;
         float bestVolume = -1f;
         foreach (Renderer r in obj.GetComponentsInChildren<Renderer>())
@@ -605,11 +605,11 @@ public class WebSocketClient : MonoBehaviour
         }
         if (main == null) return "bilinmiyor";
 
-        // sharedMaterial: .material her çağrıda malzeme kopyası üretir (bellek sızıntısı)
+        // sharedMaterial: .material her Ã§aÄŸrÄ±da malzeme kopyasÄ± Ã¼retir (bellek sÄ±zÄ±ntÄ±sÄ±)
         Material mat = main.sharedMaterial;
         if (mat == null) return "bilinmiyor";
 
-        // Dokulu malzemede _BaseColor çoğunlukla beyazdır; gerçek rengi doku ortalamasından al
+        // Dokulu malzemede _BaseColor Ã§oÄŸunlukla beyazdÄ±r; gerÃ§ek rengi doku ortalamasÄ±ndan al
         Color tint = Color.white;
         if (mat.HasProperty("_BaseColor")) tint = mat.GetColor("_BaseColor");
         else if (mat.HasProperty("_Color")) tint = mat.GetColor("_Color");
@@ -630,10 +630,10 @@ public class WebSocketClient : MonoBehaviour
         if (s < 0.15f) return v > 0.8f ? "beyaz" : "gri";
 
         float deg = h * 360f;
-        if (deg < 15f || deg >= 345f) return v < 0.45f ? "kahverengi" : "kırmızı";
+        if (deg < 15f || deg >= 345f) return v < 0.45f ? "kahverengi" : "kÄ±rmÄ±zÄ±";
         if (deg < 40f) return v < 0.6f ? "kahverengi" : "turuncu";
-        if (deg < 70f) return "sarı";
-        if (deg < 170f) return "yeşil";
+        if (deg < 70f) return "sarÄ±";
+        if (deg < 170f) return "yeÅŸil";
         if (deg < 260f) return "mavi";
         return "mor";
     }
